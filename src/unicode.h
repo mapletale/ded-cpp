@@ -9,7 +9,33 @@ namespace ded::unicode {
 bool is_letter(char32_t ch);
 // Numeric characters that are not decimal digits, such as "²" and "½" (No, Nl).
 bool is_other_number(char32_t ch);
+bool is_digit(char32_t ch);  // decimal digits of any script (Nd)
+// Spaces of all kinds, tabs and line ends, as str.isspace() of Python.
+bool is_space(char32_t ch);
+bool is_upper(char32_t ch);
+bool is_lower(char32_t ch);
+// A part of a word: a letter, a number or "_".
+bool is_word(char32_t ch);
+
 char32_t to_lower(char32_t ch);
+char32_t to_upper(char32_t ch);
+// These may change the length: "ß" becomes "SS".
+Text upper(TextView text);
+Text lower(TextView text);
+Text swap_case(TextView text);
+// The form for comparing texts without regard to case.
+Text fold_case(TextView text);
+// The ordinary character behind a compatibility one ("𝗔" is "A"), or the character itself if there
+// is no single one.
+char32_t plain(char32_t ch);
+
+// The number of cells that a character takes in the terminal; 2 for control characters, which are
+// shown as ^X. Tabs are up to the caller.
+int width(char32_t ch);
+// Characters that cannot be seen: format characters and separators of lines.
+bool is_invisible(char32_t ch);
+// A space that is not U+0020 (Zs).
+bool is_space_separator(char32_t ch);
 
 // Strict check: no overlong forms, no surrogates, nothing above U+10FFFF.
 bool is_utf8(ByteView data);

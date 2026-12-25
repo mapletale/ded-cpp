@@ -16,3 +16,4 @@ endfunction()
 
 ded_find(ded::sodium unofficial-sodium unofficial-sodium::sodium libsodium)
 ded_find(ded::utf8proc utf8proc utf8proc::utf8proc libutf8proc)
+ded_find(ded::pcre2 pcre2 PCRE2::32BIT libpcre2-32)

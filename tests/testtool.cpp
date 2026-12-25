@@ -6,6 +6,8 @@
 //   save FILE ENCODING|auto OUT          open and save
 //   seal IN OUT PASSWORD_FILE WORK [-a]  encrypt
 //   open IN OUT PASSWORD_FILE            decrypt, print "success" or the problem
+//   script IN OUT                        run editing commands, see script.cpp
+//   functions IN OUT                     call functions, see script.cpp
 #include <cstdio>
 #include <iostream>
 #include <string>
@@ -14,6 +16,7 @@
 #include "crypt.h"
 #include "encodings.h"
 #include "file_store.h"
+#include "script.h"
 #include "text_format.h"
 
 using namespace ded;
@@ -49,6 +52,10 @@ int run(const std::vector<std::string>& args) {
     } else if (command == "save") {
         const DecodedText text = load(data, args.at(2));
         files::store(args.at(3), encode_text(text.lines, text.format));
+    } else if (command == "script") {
+        files::store(args.at(2), run_script(data));
+    } else if (command == "functions") {
+        files::store(args.at(2), run_functions(data));
     } else if (command == "seal") {
         crypt::testing::set_default_work(std::stoi(args.at(4)));
         crypt::Lock lock(files::read(args.at(3)).data, {.work = 0, .armored = args.size() > 5});

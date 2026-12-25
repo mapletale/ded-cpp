@@ -9,6 +9,8 @@ The rewrite is in progress. The editor itself is not here yet; what works is the
 - saving that leaves either the old file or the new one, whatever goes wrong
 - files encrypted with a password in the open [age](https://age-encryption.org) format, the same as in the
   Python version
+- all editing commands: selections and column blocks, undo, search with regular expressions, formatting, folding,
+  the line filter, line drawing
 
 ```sh
 ded --check diary.txt    # check that an encrypted file can be read in full
@@ -30,7 +32,8 @@ cmake --preset vcpkg            # on Windows: vcpkg-windows
 cmake --build --preset vcpkg
 ```
 
-With the libraries of the system (libsodium, utf8proc, doctest and pkg-config):
+With the libraries of the system (libsodium, utf8proc, PCRE2 with 32-bit characters,
+doctest, nlohmann-json and pkg-config):
 
 ```sh
 cmake --preset system
@@ -50,8 +53,11 @@ ctest --test-dir build/system --output-on-failure
 ```sh
 pip install -r tests/interop/requirements.txt
 cd tests/interop
-DED=$PWD/../../build/system/ded DED_TESTTOOL=$PWD/../../build/system/tests/ded_testtool pytest
+DED=$PWD/../../build/system/ded DED_TESTTOOL=$PWD/../../build/system/tests/ded_testtool pytest -n auto
 ```
+
+Random editing sessions run in both programs, and the documents are compared after every command. `DED_FUZZ=5000`
+makes the search longer.
 
 ## License
 
