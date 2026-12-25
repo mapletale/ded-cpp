@@ -66,6 +66,14 @@ DED=$PWD/../../build/system/ded DED_TESTTOOL=$PWD/../../build/system/tests/ded_t
 Random editing sessions run in both programs, and the documents are compared after every command. `DED_FUZZ=5000`
 makes the search longer.
 
+`tests/editor` runs the whole program in a pseudo-terminal (Linux and macOS). `test_same.py` sends the same keys to
+both programs and compares every screen: the text, the colors and the cursor.
+
+```sh
+cd tests/editor
+DED=$PWD/../../build/system/ded pytest -n auto
+```
+
 ## License
 
 [MIT](LICENSE). The files in `tests/interop/age-testkit.zip` come from
