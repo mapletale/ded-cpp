@@ -42,7 +42,7 @@ TEST_CASE("calculator: whole numbers are exact") {
     CHECK(answer("(2^128 - 1) // 2^64") == "18446744073709551615");
     CHECK(answer("-7 // 2") == "-4");
     CHECK(answer("7 % -2") == "-1.93");  // 7%, minus 2
-    CHECK(answer("7 % 2") == "error");  // 7% and then a 2
+    CHECK(answer("7 % 2") == "error");   // 7% and then a 2
     CHECK(answer("10^400 / 10^399") == "10");
 }
 
