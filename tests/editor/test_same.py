@@ -63,6 +63,9 @@ class Session(Term):
             line = "".join(c[0] or "\0" for c in row)
             for found in re.finditer(r"(?<=[/.])2(?!\w)", line):
                 row[found.start()] = ("1",) + row[found.start()][1:]
+            for found in re.finditer(r"(?<=\.20\d\d )\d\d:\d\d", line):      # a minute has passed between the programs
+                for x in range(*found.span()):
+                    row[x] = ("",) + row[x][1:]
             # The original leaves a half of a wide character when a window covers the other half
             for x, cell in enumerate(row):
                 wide = unicodedata.east_asian_width(cell[0][0]) in "WF" if cell[0] else x == 0 or row[x - 1][0] == " "
