@@ -102,18 +102,19 @@ void Editor::note_part(const Document& d) {
     }
 }
 
-void Editor::set_clipboard(const Text& text, bool column) {
-    clip_ = {text, column};
-    if (!clipboard::copy(text)) {
-        terminal_.write(clipboard::terminal_sequence(text, std::getenv("TMUX") != nullptr));
+void Editor::set_clipboard(const Clip& clip) {
+    clip_ = clip;
+    if (!clipboard::copy(*clip.text)) {
+        terminal_.write(clipboard::terminal_sequence(*clip.text, std::getenv("TMUX") != nullptr));
     }
-    push_ring(text, column);
+    push_ring(clip);
 }
 
-void Editor::push_ring(const Text& text, bool column) {
-    if (!text.empty()) {
-        const Clip clip{text, column};
-        std::erase(ring_, clip);
+void Editor::push_ring(const Clip& clip) {
+    if (!clip.text->empty()) {
+        std::erase_if(ring_, [&](const Clip& other) {
+            return other.column == clip.column && *other.text == *clip.text;
+        });
         ring_.insert(ring_.begin(), clip);
         ring_.resize(std::min(ring_.size(), kRingSize));
     }
@@ -122,12 +123,13 @@ void Editor::push_ring(const Text& text, bool column) {
 void Editor::cmd_copy() {
     Document& d = doc();
     const bool selected = d.has_selection();
-    const Text text = selected ? d.selection_text() : unit_text(d);
+    Text text = selected ? d.selection_text() : unit_text(d);
+    const size_t size = text.size();
     if (selected) {
         note_part(d);
     }
-    set_clipboard(text, selected && d.is_column_selection());
-    message(say("Copied: %d chars", text.size()));
+    set_clipboard(std::move(text), selected && d.is_column_selection());
+    message(say("Copied: %d chars", size));
 }
 
 void Editor::cmd_cut() {
@@ -145,10 +147,10 @@ void Editor::cmd_cut() {
 void Editor::cmd_paste() {
     Document& d = doc();
     Clip clip = clip_;
-    if (const auto outside = clipboard::paste(); outside && !outside->empty() && *outside != clip.text) {
-        clip = {*outside, false};
+    if (const auto outside = clipboard::paste(); outside && !outside->empty() && *outside != *clip.text) {
+        clip = {std::make_shared<const Text>(*outside), false};
     }
-    const Text& text = clip.text;
+    const Text& text = *clip.text;
     if (text.empty()) {
         message(say("Clipboard is empty"));
         return;
@@ -171,8 +173,8 @@ void Editor::cmd_paste() {
 }
 
 void Editor::cmd_paste_ring() {
-    if (const auto outside = clipboard::paste(); outside && *outside != clip_.text) {
-        push_ring(*outside, false);
+    if (const auto outside = clipboard::paste(); outside && *outside != *clip_.text) {
+        push_ring({std::make_shared<const Text>(*outside), false});
     }
     if (ring_.empty()) {
         message(say("Clipboard is empty"));
@@ -182,7 +184,7 @@ void Editor::cmd_paste_ring() {
     list.hint = say("Enter - paste");
     list.filter = true;
     for (const Clip& clip : ring_) {
-        Text line = clip.text;
+        Text line = clip.text->substr(0, 71);  // it is cut below
         std::replace(line.begin(), line.end(), U'\t', U' ');
         std::replace(line.begin(), line.end(), U'\n', U'¶');
         if (line.size() > 70) {
@@ -192,7 +194,7 @@ void Editor::cmd_paste_ring() {
     }
     if (const auto i = ui_.choose(list)) {
         const Clip clip = ring_[static_cast<size_t>(*i)];
-        set_clipboard(clip.text, clip.column);
+        set_clipboard(clip);
         cmd_paste();
     }
 }

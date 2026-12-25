@@ -245,8 +245,15 @@ class Editor final : Ui::Owner {
     // ------------------------------------------------------------ helpers of commands
     Text unit_text(Document& doc);
     void note_part(const Document& doc);
-    void set_clipboard(const Text& text, bool column);
-    void push_ring(const Text& text, bool column);
+    struct Clip {
+        std::shared_ptr<const Text> text;  // the clipboard and its history share it
+        bool column = false;
+    };
+    void set_clipboard(Text text, bool column) {
+        set_clipboard(Clip{std::make_shared<const Text>(std::move(text)), column});
+    }
+    void set_clipboard(const Clip& clip);
+    void push_ring(const Clip& clip);
     std::optional<char32_t> symbol_table();
     std::optional<Pattern> make_pattern();
     std::vector<Field> search_fields(bool replace);
@@ -356,12 +363,7 @@ class Editor final : Ui::Owner {
     std::optional<Goal> goal_;
 
     // The clipboard
-    struct Clip {
-        Text text;
-        bool column = false;
-        bool operator==(const Clip&) const = default;
-    };
-    Clip clip_;
+    Clip clip_{std::make_shared<const Text>()};
     std::vector<Clip> ring_;
     std::optional<Text> clip_lines_;  // this text was cut or copied as whole lines
     std::optional<Text> clip_part_;   // this one started in the middle of a line

@@ -6,6 +6,7 @@
 #include "paths.h"
 #include "recovery.h"
 #include "sha1.h"
+#include "textutil.h"
 #include "user_folders.h"
 
 using namespace ded;
@@ -39,8 +40,8 @@ TEST_CASE("sha1") {
 
 TEST_CASE("any text survives in a recovery copy") {
     const Text text = U"текст\n\r\U0001F600" + Text{0xDC80, 0xD83D, 0xDCFF, 0, 0x2028};
-    CHECK(recovery::unpack(recovery::pack(text)) == text);
-    CHECK(recovery::unpack(recovery::pack(U"")).empty());
+    CHECK(recovery::unpack(recovery::pack(textutil::split_lines(text))) == text);
+    CHECK(recovery::unpack(recovery::pack({Text()})).empty());
 }
 
 TEST_CASE("a recovery copy of a closed window is found") {

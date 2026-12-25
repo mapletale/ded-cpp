@@ -56,7 +56,7 @@ void Editor::write_copy(OpenText& text) {
     if (text.copy && text.copied == version) {
         return;
     }
-    Bytes data = recovery::pack(buffer.text());
+    Bytes data = recovery::pack(buffer.lines());
     if (buffer.lock) {
         data = buffer.lock->seal_copy(data);
     }
@@ -82,7 +82,7 @@ path Editor::rescue(const OpenText& text) const {
     const Buffer& buffer = text.doc.buffer;
     Bytes data;
     try {
-        data = recovery::pack(buffer.text());
+        data = recovery::pack(buffer.lines());
         if (buffer.lock) {
             data = buffer.lock->seal_copy(data);
         }

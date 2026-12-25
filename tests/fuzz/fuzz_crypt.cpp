@@ -6,7 +6,12 @@ using namespace ded;
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* bytes, size_t size) {
     FuzzedDataProvider input(bytes, size);
-    static const crypt::Secret key(ByteView("0123456789abcdef"));
+    // A new key each time: the fuzzer remembers what the program compared, so with the same key it once
+    // put a good encrypted text of an earlier run in place of the damaged one
+    static uint64_t run = 0;
+    Bytes key_text = std::to_string(++run);
+    key_text.resize(16, '.');
+    const crypt::Secret key{ByteView(key_text)};
     const int kind = input.ConsumeIntegralInRange(0, 2);
     if (kind == 0) {  // the header, without trying a password: that takes time on purpose
         const Bytes data = input.ConsumeRemainingBytesAsString();
