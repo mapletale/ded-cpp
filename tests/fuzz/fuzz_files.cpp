@@ -16,7 +16,7 @@ void check(ByteView data, std::optional<Encoding> encoding) {
         REQUIRE(line.find(U'\n') == Text::npos || text.format.line_end == LineEnd::cr);
     }
     const Text whole = textutil::join(text.lines, U"\n");
-    REQUIRE(recovery::unpack(recovery::pack(whole)) == whole);
+    REQUIRE(recovery::unpack(recovery::pack(text.lines)) == whole);
     Bytes saved;
     try {
         saved = encode_text(text.lines, text.format);

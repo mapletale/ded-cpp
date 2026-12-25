@@ -28,7 +28,7 @@ inline constexpr const char* kUntitled = "untitled";
 std::string key_of(const path& file);  // an empty path is a new document
 
 // Any text as bytes, also with halves of character pairs in it.
-Bytes pack(TextView text);
+Bytes pack(const std::vector<Text>& lines);
 Text unpack(ByteView data);
 
 struct About {
