@@ -156,7 +156,7 @@ void Editor::draw_tabs() {
     for (size_t i = 0; i < texts_.size(); ++i) {
         Text label = i < 9 ? say(" %d:", i + 1) : Text(U" ");
         label += texts_[i]->name();
-        label += texts_[i]->doc.buffer.modified() ? U"* " : U" ";
+        label += texts_[i]->doc.buffer.modified() ? U" * " : U" ";
         labels.push_back(std::move(label));
     }
     const size_t active = index_of(text());

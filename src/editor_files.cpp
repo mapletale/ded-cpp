@@ -356,7 +356,8 @@ bool Editor::save_text(const TextPtr& text, const path& to, bool unprotect) {
         if (damaged) {
             buffer.mark_unsaved();  // the text is only here now
         }
-        if (ui_.ask({say("Write error"), say(question, paths::to_text(target), error_text(error)), {}}) == 0) {
+        if (ui_.ask({say("Write error"), say(question, paths::to_text(target), error_text(error)), {}}) ==
+            0) {
             return save_as(text);
         }
         return not_saved(*text);
@@ -819,7 +820,8 @@ void Editor::drop_old_copies(const path& file, bool changed) {
         return;
     }
     if (ui_.ask({say("Old copies"),
-                 say("These copies do not need the new password:\n%s\nDelete them?", names), {}}) != 0) {
+                 say("These copies do not need the new password:\n%s\nDelete them?", names),
+                 {}}) != 0) {
         message(say(changed ? N_("Opens with the old password: %s") : N_("NOT encrypted: old copy %s"),
                     paths::base_name(old[0])),
                 true);
