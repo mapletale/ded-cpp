@@ -21,7 +21,7 @@ if(MSVC)
   target_compile_definitions(ded_options INTERFACE UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
 else()
   target_compile_options(
-    ded_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wnon-virtual-dtor
+    ded_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Wnon-virtual-dtor
                           -fstack-protector-strong $<$<BOOL:${DED_WERROR}>:-Werror>)
   target_compile_definitions(
     ded_options INTERFACE $<$<AND:$<NOT:$<CONFIG:Debug>>,$<STREQUAL:${DED_SANITIZE},>>:_FORTIFY_SOURCE=2>)
@@ -40,15 +40,24 @@ endif()
 
 add_library(
   ded_core STATIC
+  src/boxdraw.cpp
+  src/buffer.cpp
   src/check.cpp
   src/crypt.cpp
+  src/document.cpp
+  src/document_text.cpp
   src/encodings.cpp
   src/file_store.cpp
+  src/line_view.cpp
+  src/outline.cpp
+  src/pattern.cpp
   src/text_format.cpp
+  src/textutil.cpp
+  src/trash.cpp
   src/unicode.cpp
   ${platform_sources})
 target_include_directories(ded_core PUBLIC src)
-target_link_libraries(ded_core PUBLIC ded_options PRIVATE ded::sodium ded::utf8proc Threads::Threads)
+target_link_libraries(ded_core PUBLIC ded_options PRIVATE ded::sodium ded::utf8proc ded::pcre2 Threads::Threads)
 if(WIN32)
   target_link_libraries(ded_core PRIVATE advapi32)
 endif()

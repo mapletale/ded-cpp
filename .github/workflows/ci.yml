@@ -90,7 +90,7 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; bin=$(cygpath -m "$bin"); fi
           cd tests/interop
-          DED="$bin/ded$suffix" DED_TESTTOOL="$bin/tests/ded_testtool$suffix" python -m pytest -q
+          DED="$bin/ded$suffix" DED_TESTTOOL="$bin/tests/ded_testtool$suffix" python -m pytest -q -n auto
       - name: The program needs no other files
         if: matrix.preset != 'vcpkg-sanitize'
         run: |
@@ -99,7 +99,7 @@ jobs:
             macOS) otool -L build/${{ matrix.preset }}/ded ;;
             Windows) dumpbin -nologo -dependents build/${{ matrix.preset }}/ded.exe ;;
           esac | tee needed.txt
-          if grep -iE 'sodium|utf8proc|msvcp|vcruntime' needed.txt; then exit 1; fi
+          if grep -iE 'sodium|utf8proc|pcre|msvcp|vcruntime' needed.txt; then exit 1; fi
 
   style:
     name: Code style
