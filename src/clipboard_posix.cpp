@@ -99,8 +99,8 @@ class Child {
         }
         // A group of its own: xclip stays to serve the clipboard, and must not end with the terminal
         sigset_t signals;
-        ::sigemptyset(&signals);
-        ::sigaddset(&signals, SIGPIPE);
+        sigemptyset(&signals);
+        sigaddset(&signals, SIGPIPE);
         ::posix_spawnattr_setsigdefault(&attributes, &signals);
         ::posix_spawnattr_setpgroup(&attributes, 0);
         ::posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF);
