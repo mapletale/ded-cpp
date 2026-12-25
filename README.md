@@ -41,7 +41,7 @@ into a folder from `PATH`.
 | `windows-x64` | Windows 10 or later, in Windows Terminal or the usual console |
 
 `SHA256SUMS` has the checksums (`sha256sum -c --ignore-missing SHA256SUMS`). To check that a package was built from
-this repository: `gh attestation verify ded-0.1.0-linux-x64.tar.gz --repo mapletale/ded-cpp`.
+this repository: `gh attestation verify ded-0.1.1-linux-x64.tar.gz --repo mapletale/ded-cpp`.
 
 The programs are not signed with a paid certificate, so a system may warn about a file that a browser has downloaded.
 On macOS, `xattr -d com.apple.quarantine ded` removes the warning.
