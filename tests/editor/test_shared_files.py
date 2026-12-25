@@ -150,3 +150,16 @@ def test_places_and_bookmarks_and_session(start, tmp_path, first, second):
     t.wait_for("a.txt:3")
     t.keys("\x1b")
     t.quit()
+
+
+def test_a_released_button_keeps_the_message(start, tmp_path):
+    """A slow save ends between the press and the release: what was said must stay on the screen."""
+    (tmp_path / "a.txt").write_text("text\n")
+    t = start("mine", "a.txt", mouse=True)
+    t.keys("x", F2)
+    t.wait_for("Saved")
+    time.sleep(0.5)
+    t.keys("\x1b[<0;5;5m", "\x1b[M#%%")
+    assert "Saved" in t.text()
+    t.keys("\x1b[<0;5;5M")
+    assert "Saved" not in t.text()

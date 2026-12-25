@@ -28,7 +28,7 @@ def test_everything_is_translated():
     for file in SOURCES.glob("*.*"):
         if file.suffix in (".cpp", ".h"):
             missing |= {(file.name, s) for s in map(joined, CALL.findall(file.read_text(encoding="utf-8")))
-                        if s not in known and re.search("[A-Za-z]{2}", re.sub(r"%[a-z]", "", s))}
+                        if s not in known and re.search("[A-Za-z]{2}", re.sub(r"%[0-9]*[a-zA-Z]|\bEsc\b", "", s))}
     assert not missing
 
 

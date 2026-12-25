@@ -372,7 +372,9 @@ void Editor::dispatch(const Event& event) {
         recorded_secret_ = recorded_secret_ || doc().buffer.lock != nullptr;
     }
     previous_command_ = std::exchange(last_command_, {});
-    if (message_ && Clock::now() - message_->time > milliseconds(300)) {
+    const bool by_itself = event.kind == Event::Kind::resize ||
+                           (event.kind == Event::Kind::mouse && event.mouse.action == Mouse::Action::release);
+    if (message_ && !by_itself && Clock::now() - message_->time > milliseconds(300)) {
         message_.reset();
     }
     try {
