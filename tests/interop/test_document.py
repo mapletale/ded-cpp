@@ -362,6 +362,11 @@ def test_searching(tool):
         assert mine == original, request
 
 
+# Changed in Unicode 16 and 17: this program and Python may know different versions
+NEWER = {0x19b, 0x264, 0x277, 0x27c, 0x295, 0xa7d3, 0xa7d5, 0xab4b, 0xab4c, *range(0x2630, 0x2638),
+         *range(0x268a, 0x2690), *range(0x4dc0, 0x4e00), *range(0x1d300, 0x1d357), *range(0x1d360, 0x1d379)}
+
+
 def test_every_character(tool):
     """Width, kind and case of every character that the Unicode of this Python knows."""
     size = 0x110000
@@ -369,7 +374,7 @@ def test_every_character(tool):
     wrong = {}
     for i in range(size):
         ch = chr(i)
-        if unicodedata.category(ch) in ("Cn", "Co"):
+        if unicodedata.category(ch) in ("Cn", "Co") or i in NEWER:
             continue
         plain_ = textutil.plain_letter(ch) if textutil.is_styled(ch) else cases[i][3]
         kind = (ch.isalpha() | ch.isdecimal() << 1 | ch.isspace() << 2 | ch.isupper() << 3 | ch.islower() << 4
