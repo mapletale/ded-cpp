@@ -6,8 +6,18 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
+#include "autocorrect.h"
+#include "books.h"
+#include "calc.h"
 #include "cells.h"
+#include "compare.h"
 #include "document.h"
+#include "exporting.h"
+#include "hex_view.h"
+#include "page_layout.h"
+#include "paths.h"
+#include "spell.h"
+#include "syntax.h"
 #include "themes.h"
 #include "unicode.h"
 
@@ -122,6 +132,23 @@ const std::map<std::string, Command>& commands() {
         {"go_to_line", [](D& d, const Json& a) { return d.go_to_line(a[0]), Json(); }},
         {"start_selection", [](D& d, const Json& a) { return d.start_selection(a[0]), Json(); }},
         {"type", [](D& d, const Json& a) { return d.type(text_of(a[0])[0]), Json(); }},
+        // With AutoCorrect, for the language of the menu
+        {"write",
+         [](D& d, const Json& a) {
+             AutoCorrect correct;
+             correct.load();
+             correct.language = a[1].get<std::string>();
+             const char32_t ch = text_of(a[0])[0];
+             if (ch == U'\n') {
+                 correct.fix_word(d, d.cursor().col);
+                 d.newline();
+                 return Json();
+             }
+             const char32_t typed = correct.capitalize(d, ch);
+             d.type(typed);
+             correct.after_type(d, typed);
+             return Json();
+         }},
         {"insert_text", [](D& d, const Json& a) { return d.insert_text(text_of(a[0])), Json(); }},
         {"paste_column", [](D& d, const Json& a) { return d.paste_column(text_of(a[0])), Json(); }},
         {"erase_line", [](D& d, const Json&) { return json_of(d.erase_line()); }},
@@ -173,6 +200,125 @@ const std::map<std::string, Command>& commands() {
          }},
     };
     return all;
+}
+
+Json json_of(const std::vector<textutil::Range>& ranges) {
+    Json out = Json::array();
+    for (const auto& [begin, end] : ranges) {
+        out.push_back({begin, end});
+    }
+    return out;
+}
+
+std::vector<Text> lines_of(const Json& json) {
+    std::vector<Text> out;
+    for (const Json& line : json) {
+        out.push_back(text_of(line));
+    }
+    return out;
+}
+
+Json evaluated(const Text& expression) {
+    try {
+        return json_of(calc::evaluate(expression));
+    } catch (const calc::Error&) {
+        return {};
+    }
+}
+
+Json summed(const Text& text, bool comma) {
+    const auto numbers = calc::numbers(text);
+    if (numbers.empty()) {
+        return {};
+    }
+    Json out = Json::array(
+        {json_of(calc::sum(numbers).to_text(comma)), json_of(calc::average(numbers).to_text(comma))});
+    for (const calc::Decimal& number : numbers) {
+        out.push_back(json_of(number.to_text(comma)));
+    }
+    return out;
+}
+
+Json highlighted(const Text& line, Language language) {
+    static syntax::Highlighter highlighter;
+    Json out = Json::array();
+    for (const syntax::Piece& piece : highlighter.highlight(line, language)) {
+        out.push_back({piece.begin, piece.end, static_cast<int>(piece.kind)});
+    }
+    return out;
+}
+
+Json compared(const std::vector<Text>& left, const std::vector<Text>& right) {
+    const Comparison comparison = compare_texts(left, right);
+    Json rows = Json::array();
+    for (const ComparedRow& row : comparison.rows) {
+        rows.push_back({static_cast<int>(row.kind), row.left, row.right});
+    }
+    return {rows, comparison.starts};
+}
+
+// For every word: is it correct?
+Json bytes_of(ByteView data) {
+    Json out = Json::array();
+    for (const char byte : data) {
+        out.push_back(static_cast<unsigned char>(byte));
+    }
+    return out;
+}
+
+// Lines [text, style, chapter, block, new page, column] and pages of a book given as read_book() does
+Json paged(const Json& source, Index width, Index height, bool justify) {
+    books::Book book{text_of(source.at(0)), text_of(source.at(1)), {}};
+    for (const Json& chapter : source.at(2)) {
+        books::Chapter& added = book.chapters.emplace_back(text_of(chapter.at(0)));
+        for (const Json& block : chapter.at(1)) {
+            added.blocks.push_back(
+                {static_cast<books::Block::Kind>(block.at(0).get<int>()), text_of(block.at(1))});
+        }
+    }
+    const std::vector<books::Line> lines = books::lay_out(book, width, justify);
+    Json shown = Json::array();
+    for (const books::Line& line : lines) {
+        shown.push_back({json_of(line.text), static_cast<int>(line.style), line.chapter, line.block,
+                         line.new_page, line.col});
+    }
+    Json pages = Json::array();
+    for (const textutil::Range& page : books::paginate(lines, height)) {
+        pages.push_back({page.begin, page.end});
+    }
+    return {shown, pages};
+}
+
+// [title, author, [[chapter, [[kind, text]...]]...]], or an error message
+Json read_book(const Text& name, const Json& bytes) {
+    Bytes data;
+    for (const Json& byte : bytes) {
+        data += static_cast<char>(byte.get<int>());
+    }
+    try {
+        const books::Book book = books::read(paths::from_text(name), data);
+        Json chapters = Json::array();
+        for (const books::Chapter& chapter : book.chapters) {
+            Json blocks = Json::array();
+            for (const books::Block& block : chapter.blocks) {
+                blocks.push_back({static_cast<int>(block.kind), json_of(block.text)});
+            }
+            chapters.push_back({json_of(chapter.title), blocks});
+        }
+        return {json_of(book.title), json_of(book.author), chapters};
+    } catch (const books::Error& error) {
+        return error.what();
+    }
+}
+
+Json spelled(const Json& words, const std::string& language) {
+    Speller speller({language}, "");
+    speller.wait();
+    Json out = Json::array();
+    for (const Json& word : words) {
+        out.push_back(speller.is_correct(text_of(word)));
+    }
+    return out;
 }
 
 Json ranges(const std::vector<Text>& lines, outline::Style style, int tab_width) {
@@ -306,6 +452,45 @@ Bytes run_functions(ByteView json) {
         } else if (name == "sections") {
             out.push_back(ranges(textutil::split_lines(text_of(a.at(0))),
                                  static_cast<outline::Style>(a.at(1).get<int>()), a.at(2)));
+        } else if (name == "evaluate") {
+            out.push_back(evaluated(text_of(a.at(0))));
+        } else if (name == "evaluate_tail") {
+            const auto found = calc::evaluate_tail(text_of(a.at(0)));
+            out.push_back(found ? Json{json_of(found->expression), json_of(found->answer)} : Json());
+        } else if (name == "numbers") {
+            out.push_back(summed(text_of(a.at(0)), a.at(1)));
+        } else if (name == "highlight") {
+            out.push_back(highlighted(text_of(a.at(0)), static_cast<Language>(a.at(1).get<int>())));
+        } else if (name == "detect") {
+            const auto file = paths::from_text(text_of(a.at(0)));
+            const auto language = syntax::detect(file, text_of(a.at(1)));
+            out.push_back({language ? static_cast<int>(*language) : -1, syntax::is_prose(file)});
+        } else if (name == "compare") {
+            out.push_back(compared(lines_of(a.at(0)), lines_of(a.at(1))));
+        } else if (name == "compare_lines") {
+            const auto parts = compare_lines(text_of(a.at(0)), text_of(a.at(1)));
+            out.push_back({json_of(parts.left), json_of(parts.right)});
+        } else if (name == "parse_bytes") {
+            Json bytes = Json::array();
+            for (const char byte : hex::parse_bytes(text_of(a.at(0)))) {
+                bytes.push_back(static_cast<unsigned char>(byte));
+            }
+            out.push_back(bytes);
+        } else if (name == "parse_offset") {
+            const auto offset = hex::parse_offset(text_of(a.at(0)), a.at(1));
+            out.push_back(offset ? Json(*offset) : Json());
+        } else if (name == "spelling_words") {
+            out.push_back(json_of(spell::words_of(text_of(a.at(0)))));
+        } else if (name == "book") {
+            out.push_back(read_book(text_of(a.at(0)), a.at(1)));
+        } else if (name == "pages") {
+            out.push_back(paged(a.at(0), a.at(1), a.at(2), a.at(3)));
+        } else if (name == "export") {
+            const Text text = text_of(a.at(0));
+            out.push_back({bytes_of(exporting::to_html(text, U"<\"name'>")),
+                           bytes_of(exporting::to_rtf(text)), bytes_of(exporting::to_docx(text))});
+        } else if (name == "spell") {
+            out.push_back(spelled(a.at(0), a.at(1)));
         } else {
             throw std::invalid_argument("unknown function " + name);
         }

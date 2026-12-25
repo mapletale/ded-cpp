@@ -8,7 +8,7 @@
 class UserFolders {
   public:
     UserFolders() {
-        for (const char* folder : {"home", "config", "state", "work"}) {
+        for (const char* folder : {"home", "config", "state", "data", "work"}) {
             std::filesystem::create_directory(root / folder);
         }
         set("HOME", root / "home");
@@ -16,6 +16,7 @@ class UserFolders {
         set("XDG_CONFIG_HOME", root / "config");
         set("APPDATA", root / "config");
         set("XDG_STATE_HOME", root / "state");
+        set("XDG_DATA_HOME", root / "data");
         set("LOCALAPPDATA", root / "state");
         // The journal skips temporary files, and all of this is in the temporary folder
         set("TMPDIR", root / "tmp");

@@ -172,6 +172,7 @@ class Document {
     std::vector<Index> shown_rows(Index first, Index last) const;
     std::pair<Index, Index> shown_ends() const;
     void snap();
+    void open_fold();
     void drop_empty_folds();
     std::pair<Index, Index> selected_unit() const;
     textutil::Range columns(Index row, Index x1, Index x2) const;

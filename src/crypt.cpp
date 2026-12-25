@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cerrno>
+#include <fstream>
 #include <mutex>
 #include <new>
 #include <utility>
@@ -308,6 +309,13 @@ bool is_encrypted(ByteView data) {
     const ByteView start = data.substr(0, 4096);
     const size_t first = start.find_first_not_of(" \t\n\r\v\f");
     return first != ByteView::npos && start.substr(first).starts_with(kArmorBegin);
+}
+
+bool is_encrypted_file(const std::filesystem::path& file) {
+    Bytes start(4096, '\0');
+    std::ifstream stream(file, std::ios::binary);
+    stream.read(start.data(), std::ssize(start));
+    return is_encrypted(ByteView(start).substr(0, static_cast<size_t>(stream.gcount())));
 }
 
 Header::Header(ByteView data) : armored_(!data.starts_with(kMagic)) {

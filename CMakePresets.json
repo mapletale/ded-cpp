@@ -19,7 +19,13 @@
       "inherits": "system",
       "displayName": "Libraries from vcpkg",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "VCPKG_MANIFEST_FEATURES": "tests" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "13.3",
+        "DED_STANDALONE": "ON",
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets"
+      }
     },
     {
       "name": "vcpkg-sanitize",

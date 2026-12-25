@@ -29,7 +29,31 @@ LEFT, RIGHT = "\x1b[D", "\x1b[C"
 
 
 class Screen(pyte.Screen):
-    """pyte does not know the commands that scroll the text (SU and SD)."""
+    """pyte does not know the commands that scroll the text (SU and SD), jump over tabs (CHT and CBT)
+    and repeat a character (REP). It depends on the version of curses which of them the original uses."""
+
+    last = " "
+
+    def draw(self, data):
+        self.last = data[-1:] or self.last
+        super().draw(data)
+
+    def restore_cursor(self):
+        """pyte moves the cursor into the part of the screen that scrolls."""
+        margins, self.margins = self.margins, None
+        super().restore_cursor()
+        self.margins = margins
+
+    def repeat(self, n=1):
+        self.draw(self.last * (n or 1))
+
+    def tabs_forward(self, n=1):
+        for _i in range(n or 1):
+            self.tab()
+
+    def tabs_back(self, n=1):
+        for _i in range(n or 1):
+            self.cursor.x = max((x for x in self.tabstops if x < self.cursor.x), default=0)
 
     def _scroll(self, n, line, move):
         x, y = self.cursor.x, self.cursor.y
@@ -46,8 +70,8 @@ class Screen(pyte.Screen):
 
 
 class Stream(pyte.ByteStream):
-    csi = dict(pyte.ByteStream.csi, S="scroll_up", T="scroll_down")
-    events = pyte.ByteStream.events | {"scroll_up", "scroll_down"}
+    csi = dict(pyte.ByteStream.csi, S="scroll_up", T="scroll_down", I="tabs_forward", Z="tabs_back", b="repeat")
+    events = pyte.ByteStream.events | {"scroll_up", "scroll_down", "tabs_forward", "tabs_back", "repeat"}
 
 
 class Term:
@@ -345,8 +369,41 @@ def test_styled_letters_and_no_bold(term, tmp_path):
     t.quit()
 
 
+LONG = ("Мы стояли в местечке. Жизнь армейского офицера известна. Утром ученье, манеж; "
+        "обед у полкового командира или в трактире; вечером пунш и карты. ") * 3
+
+FB2 = """<?xml version="1.0" encoding="windows-1251"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+ <description><title-info>
+  <author><first-name>Александр</first-name><last-name>Пушкин</last-name></author>
+  <book-title>Повести</book-title>
+  <coverpage><image l:href="#cover.jpg"/></coverpage>
+ </title-info></description>
+ <body>
+  <title><p>Александр Пушкин</p><p>Повести</p></title>
+  <epigraph><p>Эпиграф к книге.</p><text-author>Автор эпиграфа</text-author></epigraph>
+  <section><title><p>Выстрел</p></title>
+   <section><title><p>Глава I</p></title>
+    <p>%(long)s</p>
+    <image l:href="#pic1.png"/>
+    <empty-line/><empty-line/><empty-line/>
+    <p>Второй абзац со сноской<a l:href="#n1" type="note">1</a>.</p>
+    <subtitle>* * *</subtitle>
+    <p><image l:href="#pic2.png"/></p>
+    <poem><stanza><v>На берегу пустынных волн</v><v>Стоял он, дум великих полн</v></stanza>
+          <stanza><v>И вдаль глядел.</v></stanza></poem>
+   </section>
+   <section><title><p>Глава II</p></title><p>Короткая глава.</p></section>
+  </section>
+  <section><title><p>Метель</p></title><p>Текст &amp; метели.</p></section>
+ </body>
+ <body name="notes"><section id="n1"><title><p>1</p></title><p>Текст сноски.</p></section></body>
+ <binary id="pic1.png" content-type="image/png">iVBORw0KGgo=</binary>
+</FictionBook>
+""" % {"long": LONG}
+
+
 def test_reading_mode(term, tmp_path):
-    from test_books import FB2
     f = tmp_path / "book.fb2"
     f.write_bytes(FB2.encode("cp1251"))
     t = term(f, rows=30, cols=120)

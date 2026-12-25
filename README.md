@@ -1,9 +1,8 @@
 # Dornix Editor (ded) in C++
 
-A rewrite of [Dornix Editor](https://github.com/mapletale/dornix-editor), a console text editor for
-Linux, Windows and macOS, from Python to C++.
-
-The rewrite is in progress. What works:
+A console text editor for Linux, Windows and macOS: one program without other files. It is a rewrite in C++ of
+[Dornix Editor](https://github.com/mapletale/dornix-editor), which is in Python, with everything that version 0.8.4
+of it can do:
 
 - windows, tabs, menus and dialogs in English, Russian and French, with the same keys, colors and settings files as
   in the Python version
@@ -14,18 +13,40 @@ The rewrite is in progress. What works:
   Python version
 - selections and column blocks, undo, search with regular expressions, formatting, folding, the line filter, line
   drawing, macros, bookmarks, word completion, the journal of saved files
-
-Not here yet: syntax colors, spelling, AutoCorrect, comparing texts, the calculator, the hex view, books, export and
-printing.
+- spelling in English, Russian and French, AutoCorrect, syntax colors
+- comparing two texts side by side, a calculator, the sum of the numbers in a block, a hex view
+- books in FB2, EPUB, DOCX, ODT, HTML, Markdown and plain text, in pages as in a real book
+- export to HTML, RTF, DOCX and (with LibreOffice) PDF, printing
 
 ```sh
 ded notes.txt todo.txt:12    # open two files, the second one at line 12
+ded --diff old.txt new.txt    # compare two files
+ded --read book.fb2.zip       # read a book
 ded --check diary.txt    # check that an encrypted file can be read in full
 ```
 
 `ded --check FILE...` returns 1 if any of the files cannot be read and prints the reason: `password`, `damaged`,
 `format` (the header is damaged), `version` (a newer age format), `recipient` (encrypted for a key), `work` or
 `memory` (checking the password needs too much memory; 256 MB is normal).
+
+## Installing
+
+Take the package for your system from [Releases](https://github.com/mapletale/ded-cpp/releases), unpack it and put `ded`
+into a folder from `PATH`.
+
+| Package | Where it runs |
+|---|---|
+| `linux-x64`, `linux-arm64` | any distribution with glibc 2.28 or later: Debian 10, Ubuntu 20.04, RHEL 8 and newer |
+| `macos-arm64`, `macos-x64` | macOS 13.3 or later |
+| `windows-x64` | Windows 10 or later, in Windows Terminal or the usual console |
+
+`SHA256SUMS` has the checksums (`sha256sum -c --ignore-missing SHA256SUMS`). To check that a package was built from
+this repository: `gh attestation verify ded-0.1.0-linux-x64.tar.gz --repo mapletale/ded-cpp`.
+
+The programs are not signed with a paid certificate, so a system may warn about a file that a browser has downloaded.
+On macOS, `xattr -d com.apple.quarantine ded` removes the warning.
+
+The settings, the recovery copies and the journal are the same as those of the Python version.
 
 ## Building
 
@@ -39,8 +60,8 @@ cmake --preset vcpkg            # on Windows: vcpkg-windows
 cmake --build --preset vcpkg
 ```
 
-With the libraries of the system (libsodium, utf8proc, PCRE2 with 32-bit characters,
-doctest, nlohmann-json and pkg-config):
+With the libraries of the system (libsodium, utf8proc, PCRE2 with 32-bit characters, Hunspell,
+zlib, doctest, nlohmann-json and pkg-config):
 
 ```sh
 cmake --preset system
@@ -74,7 +95,13 @@ cd tests/editor
 DED=$PWD/../../build/system/ded pytest -n auto
 ```
 
+## Releasing
+
+The version is in `CMakeLists.txt` and `vcpkg.json`, and what is new in it is in `docs/releases/<version>.md`. Then
+Actions → release → Run workflow: it runs all the tests and publishes the packages that have passed them.
+
 ## License
 
-[MIT](LICENSE). The files in `tests/interop/age-testkit.zip` come from
+[MIT](LICENSE). The libraries and dictionaries inside the program have their own licenses, see
+[THIRD_PARTY.md](THIRD_PARTY.md). The files in `tests/interop/age-testkit.zip` come from
 [C2SP/CCTV](https://github.com/C2SP/CCTV/tree/main/age).

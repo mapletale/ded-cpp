@@ -36,6 +36,7 @@ Index word_right(TextView line, Index col);
 struct Range {
     Index begin;
     Index end;
+    bool operator==(const Range&) const = default;
 };
 // The word under the cursor, or an empty range.
 Range word_bounds(TextView line, Index col);

@@ -12,11 +12,11 @@
 
 namespace ded {
 
-struct Language {
+struct UiLanguage {
     const char* code;  // in config.json
     const char* name;
 };
-std::span<const Language> languages();
+std::span<const UiLanguage> languages();
 void set_language(std::string_view code);  // English if there is no such language
 const char* language();
 
@@ -45,6 +45,7 @@ class Argument {
 
 // Translate and put the values in: %s, %d, %X, with a width such as %04X; %% is "%". Placeholders
 // with names, "%(file)s", may stand in another order in a translation.
+// Without values nothing is replaced.
 Text say(const char* text, std::initializer_list<Argument> values);
 template <typename... Values>
 Text say(const char* text, const Values&... values) {

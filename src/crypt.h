@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <future>
 #include <memory>
@@ -70,6 +71,7 @@ class Secret {
 
 // Does the data start like an age file? A text that only mentions age does not.
 bool is_encrypted(ByteView data);
+bool is_encrypted_file(const std::filesystem::path& file);  // also false if it cannot be read
 
 // The readable start of a file: who can open it and how. Throws Error.
 class Header {

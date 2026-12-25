@@ -10,9 +10,12 @@
 #include <string>
 #include <vector>
 
+#include "autocorrect.h"
 #include "config.h"
 #include "document.h"
 #include "recovery.h"
+#include "spell.h"
+#include "syntax.h"
 #include "ui.h"
 
 namespace ded {
@@ -20,6 +23,8 @@ namespace ded {
 struct EditorOptions {
     std::vector<std::filesystem::path> files;  // also "+12" and "name:12"
     std::optional<Encoding> encoding;
+    bool compare = false;  // the two files
+    bool read = false;     // the files as books
 };
 
 // Run the editor in the terminal until it is closed. Returns the exit code.
@@ -31,6 +36,9 @@ struct OpenText {
     Document doc;
     Index top = 0;  // the first line on the screen while the text is not shown
     Index left = 0;
+
+    std::optional<Language> language;  // of a program; nothing: ordinary text
+    std::optional<bool> prose;         // text for people? Nothing: judge by the name of the file
 
     std::optional<recovery::Copy> copy;  // of the unsaved text
     struct Version {
@@ -188,6 +196,8 @@ class Editor final : Ui::Owner {
     void draw_ruler();
     void draw_divider();
     std::optional<Screen::Place> draw_pane(Pane& pane, bool active);
+    // The colors of words between these columns of the text
+    std::vector<syntax::Piece> colored_words(const OpenText& text, const Text& line, Index begin, Index end);
     struct RowLook;
     void draw_row(const Pane& pane, const Pane::Row& row, int y, const RowLook& look);
     void draw_status();
@@ -262,6 +272,18 @@ class Editor final : Ui::Owner {
     void stop_macro(const Text& text);
     void play_macro(int times);
     void filter_off();
+    void set_language_of(OpenText& text, std::optional<Language> language);
+    Speller& speller();
+    void type(char32_t ch);
+    bool is_autocorrected(const OpenText& text) const;
+    void offer_result(const Text& title, const Text& text, const Text& result, const Text& separator);
+    void calculate_in_window(const Text& expression);
+    void view_hex(const path& file);
+    void read_book_file(const path& file, std::optional<Encoding> encoding = std::nullopt);
+    void show_book(const path& file, const path& name, ByteView data, std::optional<Encoding> encoding);
+    enum class Format { html, rtf, docx, pdf };
+    void export_as(Format format);
+    void compare(const TextPtr& left, const TextPtr& right);
     Text now_as_text() const;
     std::vector<Text> completions(const Text& prefix);
     void delete_journal(const std::optional<std::string>& day);
@@ -372,6 +394,11 @@ class Editor final : Ui::Owner {
         size_t index;
     };
     std::optional<Completion> completion_;
+    syntax::Highlighter highlighter_;
+    std::unique_ptr<Speller> speller_;
+    AutoCorrect autocorrect_;
+    std::weak_ptr<OpenText> compared_;  // the text of the last comparison
+
     size_t spot_ = 0;  // in the list of the latest edits
     Index symbol_ = 0;
 

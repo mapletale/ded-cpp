@@ -218,16 +218,33 @@ File open_to_change(const path& name) {
     return open_file(name, GENERIC_READ | GENERIC_WRITE);
 }
 
-std::pair<File, path> create_temporary(const path& folder) {
+namespace {
+
+std::wstring random_letters() {
     static constexpr wchar_t kLetters[] = L"abcdefghijklmnopqrstuvwxyz0123456789";
-    std::random_device random;
+    static std::random_device random;
+    std::wstring out;
+    for (int i = 0; i < 8; ++i) {
+        out += kLetters[random() % 36U];
+    }
+    return out;
+}
+
+}  // namespace
+
+// The temporary folder of the user is closed to others.
+path create_temporary_folder(const path& folder) {
+    path name = folder / (L"ded-" + random_letters());
+    if (::CreateDirectoryW(name.c_str(), nullptr) == 0) {
+        fail_now("create");
+    }
+    return name;
+}
+
+std::pair<File, path> create_temporary(const path& folder) {
     step("create");
     for (int attempt = 0; attempt < 100; ++attempt) {
-        std::wstring name = L".ded-";
-        for (int i = 0; i < 8; ++i) {
-            name += kLetters[random() % 36U];
-        }
-        const path full = folder / name;
+        const path full = folder / (L".ded-" + random_letters());
         HANDLE handle = ::CreateFileW(full.c_str(), GENERIC_READ | GENERIC_WRITE, kShareAll, nullptr,
                                       CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (handle != INVALID_HANDLE_VALUE) {

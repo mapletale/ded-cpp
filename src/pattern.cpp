@@ -158,14 +158,21 @@ std::optional<Pattern::Match> Pattern::run(TextView text, Index from, unsigned o
         throw std::bad_alloc();
     }
     pcre2_set_match_limit(context.get(), kMatchLimit);
-    const int result = pcre2_match(code_->code, to_pcre(text), text.size(), static_cast<PCRE2_SIZE>(from),
-                                   options, data.get(), context.get());
+    const auto match_with = [&](unsigned all_options) {
+        return pcre2_match(code_->code, to_pcre(text), text.size(), static_cast<PCRE2_SIZE>(from),
+                           all_options, data.get(), context.get());
+    };
+    int result = match_with(options);
+    if (result ==
+        PCRE2_ERROR_JIT_STACKLIMIT) {  // the fast way has little memory, a string of 1000 letters is enough
+        result = match_with(options | PCRE2_NO_JIT);
+    }
     if (result == PCRE2_ERROR_NOMATCH) {
         return std::nullopt;
     }
     if (result < 0) {
         throw Error(result == PCRE2_ERROR_MATCHLIMIT || result == PCRE2_ERROR_DEPTHLIMIT ||
-                            result == PCRE2_ERROR_HEAPLIMIT || result == PCRE2_ERROR_JIT_STACKLIMIT
+                            result == PCRE2_ERROR_HEAPLIMIT
                         ? std::string(tr("The search takes too long. Try a simpler expression."))
                         : message_of(result));
     }

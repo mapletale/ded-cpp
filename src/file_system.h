@@ -50,6 +50,7 @@ File open_to_read(const path& name);
 File open_to_change(const path& name);
 // A new empty file with a name of its own that only the owner can read.
 std::pair<File, path> create_temporary(const path& folder);
+path create_temporary_folder(const path& folder);  // also only for the owner
 
 void set_mode(const path& name, unsigned mode);          // ignores disks without permissions
 void copy_attributes(const path& from, const path& to);  // owner, access lists and so on; best effort
