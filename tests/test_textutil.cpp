@@ -83,6 +83,23 @@ TEST_CASE("search in any alphabet and in text that is not Unicode") {
     CHECK(Pattern(Text(1, U'\0'), {}).search(Text(U"a") + Text(1, U'\0'))->begin == 1);
 }
 
+TEST_CASE("\\w and \\b mean the same as words of the editor") {
+    const auto found = [](TextView pattern, TextView text) { return begins(regex(pattern).find_all(text)); };
+    const Text accent = U"e\u0301a\u203F_";  // a mark over a letter and a connector are not in words
+    CHECK(found(UR"(\w)", accent) == std::vector<Index>{0, 2, 4});
+    CHECK(found(UR"(\W)", accent) == std::vector<Index>{1, 3});
+    CHECK(found(UR"([\W])", accent) == std::vector<Index>{1, 3});
+    CHECK(found(UR"([^\W_])", accent) == std::vector<Index>{0, 2});
+    CHECK(found(UR"(\b)", accent) == std::vector<Index>{0, 1, 2, 3, 4, 5});
+    CHECK(found(UR"(\B)", U"ab") == std::vector<Index>{1});
+    CHECK(found(UR"([]\w])", U"]-a") == std::vector<Index>{0, 2});
+    CHECK(found(UR"([^]\w])", U"]-a") == std::vector<Index>{1});
+    CHECK(found(UR"([[:digit:]\b]\w)", U"1a\ba") == std::vector<Index>{0, 2});
+    CHECK(found(UR"(\Q\w\E\w)", UR"(a\wb)") == std::vector<Index>{1});
+    CHECK(found(UR"((?#\b)\\w)", UR"(\w)") == std::vector<Index>{0});
+    CHECK(found(UR"(\w{2})", U"abc") == std::vector<Index>{0});
+}
+
 TEST_CASE("wrong expressions") {
     for (const TextView bad : {U"(", U"[a", U"(?P<", U"\\", U"*"}) {
         CHECK_THROWS_AS(regex(bad), Pattern::Error);

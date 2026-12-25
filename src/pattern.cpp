@@ -3,6 +3,7 @@
 #define PCRE2_CODE_UNIT_WIDTH 32
 #include <pcre2.h>
 
+#include <algorithm>
 #include <array>
 #include <new>
 #include <string>
@@ -58,10 +59,70 @@ Text escape(TextView text) {
     return out;
 }
 
+// \w stands for the same characters as unicode::is_word(). What PCRE2 takes for a word depends on its
+// version: since 10.43 marks over letters count too, and the search would differ from moving by
+// words and from the original ded. So \w, \W, \b and \B are written out.
+constexpr TextView kWord = UR"(\p{L}_\p{N})";
+constexpr TextView kNotWord =
+    UR"(\p{C}\p{M}\p{Z}\p{S}\p{Pd}\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}\x{203F}\x{2040}\x{2054}\x{FE33}\x{FE34})"
+    UR"(\x{FE4D}\x{FE4E}\x{FE4F}\x{FF3F})";
+constexpr TextView kBoundary =
+    UR"((?:(?<=[\p{L}_\p{N}])(?![\p{L}_\p{N}])|(?<![\p{L}_\p{N}])(?=[\p{L}_\p{N}])))";
+constexpr TextView kNoBoundary =
+    UR"((?:(?<=[\p{L}_\p{N}])(?=[\p{L}_\p{N}])|(?<![\p{L}_\p{N}])(?![\p{L}_\p{N}])))";
+
+Text write_out_words(TextView source) {
+    Text out;
+    size_t i = 0;
+    const auto take = [&](size_t count) {
+        out += source.substr(i, count);
+        i = std::min(i + count, source.size());
+    };
+    const auto take_until = [&](TextView end) {
+        const size_t found = source.find(end, i);
+        take(found == TextView::npos ? source.size() - i : found + end.size() - i);
+    };
+    bool in_class = false;
+    while (i < source.size()) {
+        const TextView rest = source.substr(i);
+        if (rest[0] == U'\\' && rest.size() > 1) {
+            const char32_t ch = rest[1];
+            if (ch == U'Q') {
+                take_until(U"\\E");
+            } else if (ch == U'w' || ch == U'W') {
+                const TextView characters = ch == U'w' ? kWord : kNotWord;
+                out += in_class ? Text(characters) : U"[" + Text(characters) + U"]";
+                i += 2;
+            } else if ((ch == U'b' || ch == U'B') && !in_class) {
+                out += ch == U'b' ? kBoundary : kNoBoundary;
+                i += 2;
+            } else {
+                take(2);
+            }
+        } else if (in_class) {
+            if (rest.starts_with(U"[:")) {
+                const size_t end = rest.find(U":]");
+                take(end == TextView::npos ? 1 : end + 2);
+            } else {
+                in_class = rest[0] != U']';
+                take(1);
+            }
+        } else if (rest[0] == U'[') {
+            in_class = true;
+            take(rest.starts_with(U"[^]") ? 3 : rest.starts_with(U"[]") || rest.starts_with(U"[^") ? 2 : 1);
+        } else if (rest.starts_with(U"(?#")) {
+            take_until(U")");
+        } else {
+            take(1);
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 Pattern::Pattern(TextView query, PatternOptions options) {
-    Text source = options.regex ? Text(query) : escape(query);
+    Text source = options.regex ? write_out_words(query) : escape(query);
     if (options.whole_word) {
         source = U"(?<![\\p{L}\\p{N}_])(?:" + source + U")(?![\\p{L}\\p{N}_])";
     }
