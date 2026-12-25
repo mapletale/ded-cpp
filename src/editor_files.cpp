@@ -3,9 +3,9 @@
 #include <array>
 #include <cstdlib>
 #include <ctime>
-#include <fstream>
 #include <utility>
 
+#include "books.h"
 #include "editor.h"
 #include "hex_view.h"
 #include "i18n.h"
@@ -18,13 +18,6 @@ namespace {
 
 using std::filesystem::path;
 using Locks = std::vector<std::shared_ptr<crypt::Lock>>;
-
-bool is_encrypted_file(const path& name) {
-    Bytes start(4096, '\0');
-    std::ifstream file(name, std::ios::binary);
-    file.read(start.data(), std::ssize(start));
-    return crypt::is_encrypted(ByteView(start).substr(0, static_cast<size_t>(file.gcount())));
-}
 
 Text short_name(Encoding encoding) {
     return unicode::from_utf8(encodings::short_name(encoding));
@@ -89,6 +82,10 @@ void Editor::open_files() {
             }
             continue;
         }
+        if (options_.read && paths::find(file)) {
+            read_book_file(file, options_.encoding);
+            continue;
+        }
         const TextPtr opened = open_path(file, {options_.encoding});
         if (line && opened) {
             opened->doc.go_to_line(*line);
@@ -133,7 +130,12 @@ TextPtr Editor::open_path(const path& name, const OpenHow& how) {
             const auto chosen = ui_.choose_file({say("Open file"), file});
             return chosen ? open_path(*chosen) : nullptr;
         }
-        if (how.by_person && !how.encoding && !is_encrypted_file(file) && hex::is_binary(file)) {
+        const bool encrypted = crypt::is_encrypted_file(file);
+        if (how.by_person && books::is_book(encrypted ? syntax::without_age(file) : file)) {
+            read_book_file(file);
+            return nullptr;
+        }
+        if (how.by_person && !how.encoding && !encrypted && hex::is_binary(file)) {
             const int button = ui_.ask({say("Open"),
                                         say("\"%s\" looks like a binary file.", paths::base_name(file)),
                                         {say("&Hex view"), say("As &text"), say("&Cancel")}});
@@ -342,7 +344,8 @@ bool Editor::save_text(const TextPtr& text, const path& to, bool unprotect) {
             return not_saved(*text);
         }
     }
-    if (!buffer.lock && !unprotect && is_encrypted_file(target) && !crypt::is_encrypted(buffer.encode()) &&
+    if (!buffer.lock && !unprotect && crypt::is_encrypted_file(target) &&
+        !crypt::is_encrypted(buffer.encode()) &&
         !is_sure(say("Encrypted file"), say("\"%s\" is encrypted on the disk.\n"
                                             "Replace it with text that anyone can read?",
                                             paths::base_name(target)))) {
@@ -845,7 +848,7 @@ void Editor::drop_old_copies(const path& file, bool changed) {
     Text names;
     for (const path& name : {backup, rescued}) {
         const auto entry = paths::find(name);
-        if (entry && !entry->folder && (changed || !is_encrypted_file(name))) {
+        if (entry && !entry->folder && (changed || !crypt::is_encrypted_file(name))) {
             old.push_back(name);
             names += (names.empty() ? U"" : U"\n") + paths::base_name(name);
         }

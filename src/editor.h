@@ -24,6 +24,7 @@ struct EditorOptions {
     std::vector<std::filesystem::path> files;  // also "+12" and "name:12"
     std::optional<Encoding> encoding;
     bool compare = false;  // the two files
+    bool read = false;     // the files as books
 };
 
 // Run the editor in the terminal until it is closed. Returns the exit code.
@@ -278,6 +279,10 @@ class Editor final : Ui::Owner {
     void offer_result(const Text& title, const Text& text, const Text& result, const Text& separator);
     void calculate_in_window(const Text& expression);
     void view_hex(const path& file);
+    void read_book_file(const path& file, std::optional<Encoding> encoding = std::nullopt);
+    void show_book(const path& file, const path& name, ByteView data, std::optional<Encoding> encoding);
+    enum class Format { html, rtf, docx, pdf };
+    void export_as(Format format);
     void compare(const TextPtr& left, const TextPtr& right);
     Text now_as_text() const;
     std::vector<Text> completions(const Text& prefix);

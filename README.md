@@ -16,12 +16,13 @@ The rewrite is in progress. What works:
   drawing, macros, bookmarks, word completion, the journal of saved files
 - spelling in English, Russian and French, AutoCorrect, syntax colors
 - comparing two texts side by side, a calculator, the sum of the numbers in a block, a hex view
-
-Not here yet: books, export and printing.
+- books in FB2, EPUB, DOCX, ODT, HTML, Markdown and plain text, in pages as in a real book
+- export to HTML, RTF, DOCX and (with LibreOffice) PDF, printing
 
 ```sh
 ded notes.txt todo.txt:12    # open two files, the second one at line 12
 ded --diff old.txt new.txt    # compare two files
+ded --read book.fb2.zip       # read a book
 ded --check diary.txt    # check that an encrypted file can be read in full
 ```
 

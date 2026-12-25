@@ -12,7 +12,9 @@
 #include "cells.h"
 #include "compare.h"
 #include "document.h"
+#include "exporting.h"
 #include "hex_view.h"
+#include "page_layout.h"
 #include "paths.h"
 #include "spell.h"
 #include "syntax.h"
@@ -256,6 +258,37 @@ Json compared(const std::vector<Text>& left, const std::vector<Text>& right) {
 }
 
 // For every word: is it correct?
+Json bytes_of(ByteView data) {
+    Json out = Json::array();
+    for (const char byte : data) {
+        out.push_back(static_cast<unsigned char>(byte));
+    }
+    return out;
+}
+
+// Lines [text, style, chapter, block, new page, column] and pages of a book given as read_book() does
+Json paged(const Json& source, Index width, Index height, bool justify) {
+    books::Book book{text_of(source.at(0)), text_of(source.at(1)), {}};
+    for (const Json& chapter : source.at(2)) {
+        books::Chapter& added = book.chapters.emplace_back(text_of(chapter.at(0)));
+        for (const Json& block : chapter.at(1)) {
+            added.blocks.push_back(
+                {static_cast<books::Block::Kind>(block.at(0).get<int>()), text_of(block.at(1))});
+        }
+    }
+    const std::vector<books::Line> lines = books::lay_out(book, width, justify);
+    Json shown = Json::array();
+    for (const books::Line& line : lines) {
+        shown.push_back({json_of(line.text), static_cast<int>(line.style), line.chapter, line.block,
+                         line.new_page, line.col});
+    }
+    Json pages = Json::array();
+    for (const textutil::Range& page : books::paginate(lines, height)) {
+        pages.push_back({page.begin, page.end});
+    }
+    return {shown, pages};
+}
+
 // [title, author, [[chapter, [[kind, text]...]]...]], or an error message
 Json read_book(const Text& name, const Json& bytes) {
     Bytes data;
@@ -450,6 +483,12 @@ Bytes run_functions(ByteView json) {
             out.push_back(json_of(spell::words_of(text_of(a.at(0)))));
         } else if (name == "book") {
             out.push_back(read_book(text_of(a.at(0)), a.at(1)));
+        } else if (name == "pages") {
+            out.push_back(paged(a.at(0), a.at(1), a.at(2), a.at(3)));
+        } else if (name == "export") {
+            const Text text = text_of(a.at(0));
+            out.push_back({bytes_of(exporting::to_html(text, U"<\"name'>")),
+                           bytes_of(exporting::to_rtf(text)), bytes_of(exporting::to_docx(text))});
         } else if (name == "spell") {
             out.push_back(spelled(a.at(0), a.at(1)));
         } else {

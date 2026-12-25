@@ -11,7 +11,7 @@ import zipfile
 
 import pytest
 
-from ded import books
+from ded import books, export, reader
 from test_document import call, points
 
 ROUNDS = int(os.environ.get("DED_FUZZ", "0")) or 1500
@@ -384,3 +384,48 @@ def test_damaged_files(tool):
     files += [("a.epub", b"PK\x03\x04garbage"), ("a.txt", b"\n\n  \n"), ("a.docx", b""), ("a.odt", b"PK"), ("a.fb2", b"</>"), ("a.epub", b"\xff" * 99)]
     answers = call(tool, [["book", [points(name), list(data)]] for name, data in files])
     assert [name for (name, _data), answer in zip(files[-6:], answers[-6:]) if not isinstance(answer, str)] == []
+
+
+# ------------------------------------------------------------------ pages and export
+STYLES = ["text", "head", "title", "quote", "attr", "blank", "sep"]
+
+
+def test_pages(tool):
+    rnd = random.Random(FIRST + 10)
+    calls, wanted = [], []
+    for _i in range(ROUNDS):
+        chapters = []
+        for _j in range(rnd.randrange(5)):
+            blocks = []
+            for _k in range(rnd.randrange(12)):
+                kind = rnd.choice(["p", "p", "p", "h", "v", "v", "q", "a", "gap", "sep"])
+                text = "" if kind in ("gap", "sep") else (" " * rnd.randrange(9) if kind == "v" else "") + words(rnd, 40)
+                blocks.append((kind, text))
+            chapters.append(books.Chapter(rnd.choice([None, words(rnd, 4), words(rnd, 30)]), blocks))
+        book = books.Book(words(rnd, 9), rnd.choice(["", words(rnd, 5)]), chapters)
+        width, height, justify = rnd.randrange(5, 80), rnd.randrange(1, 30), rnd.random() < 0.5
+        calls.append(["pages", [[points(book.title), points(book.author),
+                                 [[points(c.title or ""), [[KINDS.index(k), points(t)] for k, t in c.blocks]] for c in chapters]],
+                                width, height, justify]])
+        lines = reader.layout(book, width, justify)
+        wanted.append([[[points(e.text), STYLES.index(e.style), e.ci, e.bi, e.brk, e.x] for e in lines],
+                       [list(page) for page in reader.paginate(lines, height)]])
+    for request, mine, original_pages in zip(calls, call(tool, calls), wanted):
+        assert mine[0] == original_pages[0], first_difference(mine[0], original_pages[0])
+        assert mine[1] == original_pages[1], request[1][1:]
+
+
+def test_export(tool):
+    rnd = random.Random(FIRST + 11)
+    texts = ["", "\n", "\t\ta\t", "a<b>&\"'\n", "\udcff\ud800x", "\x00\x01\x0c\x1f\ufffe\uffff", "\U0001f600{\\}", "\u8000\u7fff"]
+    texts += ["".join(rnd.choice(WORDS + ["\n", "\n", " ", "<", "{", "\\", "\x07", "\udc80"]) for _j in range(40)) for _i in range(300)]
+    for text, (page, rtf, docx) in zip(texts, call(tool, [["export", [points(text)]] for text in texts])):
+        assert bytes(page).decode() == export.to_html(text, "<\"name'>")
+        assert bytes(rtf).decode("ascii") == export.to_rtf(text)
+        theirs = io.BytesIO()
+        export.to_docx(text, theirs)
+        with zipfile.ZipFile(io.BytesIO(bytes(docx))) as mine, zipfile.ZipFile(theirs) as original_docx:
+            assert mine.testzip() is None
+            assert mine.namelist() == original_docx.namelist()
+            for name in mine.namelist():
+                assert mine.read(name) == original_docx.read(name), name

@@ -3,15 +3,3 @@ comparison of the two screens.
 
 The program comes from the environment variable DED.
 """
-
-import pytest
-
-# Parts of the original that are not written yet. strict: a test that starts to pass must leave the list.
-NOT_YET = """test_reading_mode test_read_text_file_as_book
-test_write_block_and_export_do_not_replace_by_enter""".split()
-
-
-def pytest_collection_modifyitems(items):
-    for item in items:
-        if item.originalname in NOT_YET:
-            item.add_marker(pytest.mark.xfail(strict=True, reason="not written yet"))

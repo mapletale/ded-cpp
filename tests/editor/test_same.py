@@ -275,6 +275,52 @@ def test_hex_view(pair):
     p.keys(ctrl("o"), "a.bin", ENTER, "c", ctrl("o"), "a.bin", ENTER, "t", PGDN)
 
 
+STORY = "".join("<p>%s</p>" % ("Мы стояли в местечке, and the night was dark %d. " % i * (i % 7 + 1)) for i in range(40))
+BOOK = """<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns:l="http://www.w3.org/1999/xlink"><description><title-info>
+<author><first-name>Александр</first-name><last-name>Пушкин</last-name></author><book-title>Повести</book-title></title-info></description>
+<body><epigraph><p>Эпиграф к книге, который не помещается в одну строку страницы.</p><text-author>Автор</text-author></epigraph>
+<section><title><p>Выстрел</p></title><section><title><p>Глава I</p></title>%s</section></section>
+<section><title><p>Метель</p><p>продолжение</p></title><p>Слово needle 日本語 é здесь.</p><subtitle>* * *</subtitle>
+<poem><stanza><v>На берегу пустынных волн</v><v>Стоял он, дум великих полн</v></stanza></poem>%s</section>
+<section>%s</section></body></FictionBook>""" % (STORY, STORY, STORY[:900] + "</p>")
+
+
+@pytest.mark.parametrize("size", [(24, 80), (40, 132), (10, 30), (5, 20)])
+@pytest.mark.parametrize("theme", ["modern", "terminal"])
+def test_reading(pair, theme, size):
+    p = pair({"book.fb2": BOOK}, "book.fb2", lang="ru", rows=size[0], cols=size[1], cfg={"theme": theme})
+    p.keys(RIGHT, " ", ENTER, LEFT, BACK, "т", "з", END, RIGHT, HOME, LEFT, "j", PGDN, "+", "+", "-", "-", "-", "1", "2", "2", "0")
+    p.keys("g", "3", ENTER, "п", "50%", ENTER, "g", "x", ENTER, ESC, "g", "999", ENTER, "g", ESC, "g", "-5", ENTER, "g", "120%", ENTER)
+    p.keys(TAB, DOWN, ENTER, "c", "Мет", ENTER, "t", ESC, "/", "NEEDLE", ENTER, ".", "Мы Стояли", ENTER, "N", "N", "[1;2R")
+    p.keys("/", "нет такого", ENTER, ENTER, "f", "дум", ENTER, "N", "h", ESC, ESC, "text", ESC)
+
+
+def test_reading_goes_on_from_the_same_place(pair):
+    p = pair({"book.fb2": BOOK, "a.txt": TEXT * 9, "b.md": PAGE * 5, "c.html": "<title>T</title><h1>A</h1><p>one<h1>B</h1>two" + STORY},
+             "-r", "a.txt", "book.fb2", "b.md", lang="fr", rows=30, cols=100)
+    p.keys("j", RIGHT, "q", RIGHT, RIGHT, "-", "q", RIGHT, "q")
+    menu = F10 + DOWN * COMMANDS["file"].index("open_book")
+    p.keys(menu, ENTER, "book.fb2", ENTER, "2", RIGHT, ESC, ctrl("o"), "book.fb2", ENTER, "й")
+    p.keys(menu, ENTER, "c.html", ENTER, RIGHT, "q", menu, ENTER, "none.fb2", ENTER, ESC, ESC)
+    p.keys(ctrl("o"), "a.txt", ENTER, "[1;2R", RIGHT, ESC, "changed ", "[1;2R", "q", ctrl("n"), "[1;2R", ENTER, "new", "[1;2R", ESC)
+    p.files("cfg/ded/config.json")
+
+
+def test_reading_with_the_mouse(pair):
+    p = pair({"book.fb2": BOOK}, "book.fb2", rows=30, cols=120, cfg={"mouse": True})
+    for key in ["[<0;110;9M[<0;110;9m", "[<65;50;9M", "[<65;50;9M", "[<64;50;9M", "[<0;60;9M[<0;60;9m", "[<0;3;9M[<0;3;9m"]:
+        p.keys(key)
+
+
+def test_export_and_print(pair):
+    p = pair({"a.txt": TEXT, "b.html": "<p>x"}, "a.txt", "b.html", lang="ru")
+    export = F10 + DOWN * COMMANDS["file"].index("export")
+    p.keys(export, ENTER, ENTER, ENTER, export, ENTER, DOWN, ENTER, ENTER, export, ENTER, DOWN, DOWN, ENTER, ENTER)
+    p.keys(SHIFT[DOWN], SHIFT[DOWN], export, ENTER, ENTER, ENTER, "n", ESC, export, ENTER, ENTER, ENTER, UP, LEFT, ENTER, export, ENTER, END, ENTER, ENTER)
+    p.keys(ENTER, ctrl("p"), "2", ENTER, ENTER, "2", export, ENTER, ENTER, ENTER, ctrl("n"), "x", export, ENTER, ENTER, ENTER, ctrl("p"), "0", ENTER, ESC)
+    p.files("a.html", "a.rtf", "b.html", "b-export.html", "document.html")
+
+
 def test_comparing(pair):
     left = "same\n" * 5 + "the quick brown fox\nremoved\n" + "same too\n" * 30 + "\ttab end\nlast\n"
     right = "same\n" * 5 + "the quack brown box!\n" + "same too\n" * 30 + "\ttab the end " + "long " * 40 + "\nadded\nlast\n"
@@ -335,7 +381,7 @@ COMMANDS = {
     "help": "help about".split(),
 }
 MENUS = list(COMMANDS)
-NOT_YET = set("open_book read_book export print quit about keybindings".split())
+DIFFERENT = {"quit", "about"}  # nothing to compare after it; other versions of other libraries
 
 
 @pytest.mark.parametrize("answer", ["", "1", "a"])
@@ -346,7 +392,7 @@ def test_every_command(pair, menu, answer):
              cfg={"autosave": False, "journal": True})
     here = MENUS.index(menu)
     for i, command in enumerate(COMMANDS[menu]):
-        if command in NOT_YET or (command == "hex_open" and answer):    # "[Errno 2]" is not shown here
+        if command in DIFFERENT or (command in ("hex_open", "open_book") and answer):    # "[Errno 2]" is not shown here
             continue
         p.keys(CTRL[HOME] + SHIFT[DOWN] * 2 + SHIFT[RIGHT], F10 + RIGHT * here + DOWN * i, ENTER)
         if answer:

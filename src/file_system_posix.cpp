@@ -201,6 +201,14 @@ std::pair<File, path> create_temporary(const path& folder) {
     return {std::move(file), path(name)};
 }
 
+path create_temporary_folder(const path& folder) {
+    std::string name = (folder / "ded-XXXXXX").native();
+    if (::mkdtemp(name.data()) == nullptr) {
+        fail_now("create");
+    }
+    return name;
+}
+
 void set_mode(const path& name, unsigned mode) {
     try {
         step("chmod");

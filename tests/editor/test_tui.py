@@ -339,8 +339,41 @@ def test_styled_letters_and_no_bold(term, tmp_path):
     t.quit()
 
 
+LONG = ("Мы стояли в местечке. Жизнь армейского офицера известна. Утром ученье, манеж; "
+        "обед у полкового командира или в трактире; вечером пунш и карты. ") * 3
+
+FB2 = """<?xml version="1.0" encoding="windows-1251"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+ <description><title-info>
+  <author><first-name>Александр</first-name><last-name>Пушкин</last-name></author>
+  <book-title>Повести</book-title>
+  <coverpage><image l:href="#cover.jpg"/></coverpage>
+ </title-info></description>
+ <body>
+  <title><p>Александр Пушкин</p><p>Повести</p></title>
+  <epigraph><p>Эпиграф к книге.</p><text-author>Автор эпиграфа</text-author></epigraph>
+  <section><title><p>Выстрел</p></title>
+   <section><title><p>Глава I</p></title>
+    <p>%(long)s</p>
+    <image l:href="#pic1.png"/>
+    <empty-line/><empty-line/><empty-line/>
+    <p>Второй абзац со сноской<a l:href="#n1" type="note">1</a>.</p>
+    <subtitle>* * *</subtitle>
+    <p><image l:href="#pic2.png"/></p>
+    <poem><stanza><v>На берегу пустынных волн</v><v>Стоял он, дум великих полн</v></stanza>
+          <stanza><v>И вдаль глядел.</v></stanza></poem>
+   </section>
+   <section><title><p>Глава II</p></title><p>Короткая глава.</p></section>
+  </section>
+  <section><title><p>Метель</p></title><p>Текст &amp; метели.</p></section>
+ </body>
+ <body name="notes"><section id="n1"><title><p>1</p></title><p>Текст сноски.</p></section></body>
+ <binary id="pic1.png" content-type="image/png">iVBORw0KGgo=</binary>
+</FictionBook>
+""" % {"long": LONG}
+
+
 def test_reading_mode(term, tmp_path):
-    from test_books import FB2
     f = tmp_path / "book.fb2"
     f.write_bytes(FB2.encode("cp1251"))
     t = term(f, rows=30, cols=120)

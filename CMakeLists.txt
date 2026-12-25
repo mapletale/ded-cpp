@@ -34,10 +34,10 @@ endif()
 
 if(WIN32)
   set(platform_sources src/clipboard_windows.cpp src/console_windows.cpp src/file_system_windows.cpp
-                       src/shared_file_windows.cpp src/sysinfo_windows.cpp src/terminal_windows.cpp)
+                       src/printing_windows.cpp src/process_windows.cpp src/shared_file_windows.cpp src/sysinfo_windows.cpp src/terminal_windows.cpp)
 else()
   set(platform_sources src/clipboard_posix.cpp src/console_posix.cpp src/file_system_posix.cpp
-                       src/shared_file_posix.cpp src/sysinfo_posix.cpp src/terminal_posix.cpp)
+                       src/printing_posix.cpp src/process_posix.cpp src/shared_file_posix.cpp src/sysinfo_posix.cpp src/terminal_posix.cpp)
 endif()
 
 # The dictionaries are a part of the program.
@@ -74,6 +74,7 @@ add_library(
   src/document.cpp
   src/document_text.cpp
   src/editor.cpp
+  src/editor_books.cpp
   src/editor_commands.cpp
   src/editor_draw.cpp
   src/editor_files.cpp
@@ -81,6 +82,7 @@ add_library(
   src/editor_recovery.cpp
   src/editor_tools.cpp
   src/encodings.cpp
+  src/exporting.cpp
   src/file_dialog.cpp
   src/file_store.cpp
   src/gzip.cpp
@@ -95,8 +97,10 @@ add_library(
   src/line_edit.cpp
   src/line_view.cpp
   src/outline.cpp
+  src/page_layout.cpp
   src/paths.cpp
   src/pattern.cpp
+  src/reader.cpp
   src/recovery.cpp
   src/screen.cpp
   src/sha1.cpp

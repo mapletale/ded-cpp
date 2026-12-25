@@ -27,6 +27,7 @@ struct Option {
 };
 constexpr Option kOptions[] = {
     {"-e, --encoding NAME", ded::N_("file encoding (utf-8, cp1251, koi8-r, cp866 ...)")},
+    {"-r, --read", ded::N_("open the files in reading mode (FB2, EPUB, DOCX, ODT, TXT, HTML, Markdown)")},
     {"-d, --diff", ded::N_("compare two files side by side")},
     {"--check", ded::N_("check encrypted files: ask for the password, read everything, change nothing")},
     {"-V, --version", ded::N_("show the version")},
@@ -67,6 +68,8 @@ int run(const std::vector<std::filesystem::path>& arguments) {
         } else if (text == "-V" || text == "--version") {
             ded::console::print_line("ded " DED_VERSION);
             return 0;
+        } else if (text == "-r" || text == "--read") {
+            options.read = true;
         } else if (text == "-d" || text == "--diff") {
             options.compare = true;
         } else if (text == "--check") {

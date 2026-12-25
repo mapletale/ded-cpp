@@ -4,6 +4,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_executable(
   ded_tests
   main.cpp
+  test_books.cpp
   test_buffer.cpp
   test_calc.cpp
   test_check.cpp
@@ -16,6 +17,7 @@ add_executable(
   test_hex.cpp
   test_input.cpp
   test_json.cpp
+  test_process.cpp
   test_recovery.cpp
   test_screen.cpp
   test_spell.cpp
