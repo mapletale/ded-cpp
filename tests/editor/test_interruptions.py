@@ -93,8 +93,14 @@ def test_stopped_at_any_moment(start, tmp_path, seed):
             texts.append(line + "\n" + kept)
             t.keys("%d_" % count, wait=rnd.choice([0, 0, 0.02, 0.3]))
             if rnd.random() < 0.3:
+                watched = rnd.random() < 0.5
+                if watched:     # on a slow machine the message about the last time is still there
+                    wait_until(t, lambda: line in t.text())
+                    t.pump(0.5)
+                    t.keys("\x1b[F", wait=0)        # End: a key hides a message, but not a quite new one
+                    wait_until(t, lambda: "Saved" not in t.text())
                 t.keys(F2, wait=0)
-                if rnd.random() < 0.5:
+                if watched:
                     t.wait_for("Saved")
                     safe = len(texts) - 1
                 else:

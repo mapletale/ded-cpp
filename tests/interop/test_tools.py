@@ -129,7 +129,7 @@ def test_sum_of_numbers(tool):
         most = max((-n.as_tuple().exponent for n in numbers if n.as_tuple().exponent < 0), default=0)
         total = sum(numbers)
         try:
-            average = round(total / len(numbers), max(most, 2))
+            average = round(total / len(numbers), max(most, 2)) + 0     # the original can say -0.00
         except decimal.InvalidOperation:
             continue            # too many digits for the original
         calls.append(request)

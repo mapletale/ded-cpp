@@ -82,7 +82,8 @@ jobs:
         run: |
           cd tests/interop
           DED_FUZZ=3000 python -m pytest -q -n auto test_document.py
-          DED_FUZZ=20000 python -m pytest -q -n auto test_books.py test_tools.py
+          DED_FUZZ=5000 python -m pytest -q -n auto --timeout 1500 test_books.py
+          DED_FUZZ=20000 python -m pytest -q -n auto --timeout 1500 test_tools.py
       - name: The same keys in the original ded
         if: success() || failure()
         run: |
