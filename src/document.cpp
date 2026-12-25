@@ -289,16 +289,18 @@ void Document::snap() {
 }
 
 void Document::reveal() {
-    const auto show = [this](auto& hiding) {
-        if (hiding.rows[static_cast<size_t>(cursor_.row)] != 0) {
-            hiding.reveal(cursor_.row);
-            drop_empty_folds();
-        }
-    };
-    if (buffer.filter) {
-        show(*buffer.filter);
-    } else if (buffer.folds) {
-        show(*buffer.folds);
+    if (!buffer.filter) {
+        open_fold();
+    } else if (buffer.filter->rows[static_cast<size_t>(cursor_.row)] != 0) {
+        buffer.filter->reveal(cursor_.row);
+        drop_empty_folds();
+    }
+}
+
+void Document::open_fold() {
+    if (buffer.folds && buffer.folds->rows[static_cast<size_t>(cursor_.row)] != 0) {
+        buffer.folds->reveal(cursor_.row);
+        drop_empty_folds();
     }
 }
 
@@ -320,7 +322,7 @@ Index Document::filter_lines(const Pattern& pattern, bool without) {
 
 void Document::show_all() {
     buffer.filter.reset();
-    reveal();
+    open_fold();
 }
 
 void Document::drop_empty_folds() {
