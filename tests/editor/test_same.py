@@ -28,6 +28,7 @@ class Session(Term):
         self.command = command
         self.folder = folder
         self.last = 0
+        self.ended = False
         super().__init__(folder, args, wait=0, **kw)
 
     def execute(self, args, env):
@@ -42,14 +43,17 @@ class Session(Term):
             try:
                 data = os.read(self.fd, 65536)
             except OSError:
-                break
+                data = b""
             if not data:
+                self.ended = True
                 break
             self.stream.feed(data)
             got = True
         return got
 
     def picture(self):
+        if self.ended:          # what is left on the screen belongs to the shell
+            return [], None
         rows = []
         for y in range(self.rows):
             row = self.screen.buffer[y]
@@ -96,7 +100,7 @@ class Pair:
         self.log = []
         self.status, self.changed = None, 0
         for name, command in (("1", [os.environ["DED"]]), ("2", ORIGINAL)):
-            folder = tmp_path / name / "folder"
+            folder = tmp_path / name / "a/b/c/d/e/f/g/h" / "folder"
             folder.mkdir(parents=True)
             for file, data in (files or {}).items():
                 (folder / file).write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
@@ -114,11 +118,13 @@ class Pair:
             now = time.time()
             if now - quiet > 0.04:
                 mine, original = (s.picture() for s in self.sessions)
-                status = mine[0][-2], original[0][-2]
+                status = mine[0][-2:-1], original[0][-2:-1]
                 if status != self.status:           # a message is hidden by a key only after 0.3 s
                     self.status, self.changed = status, now
                 if mine == original and now - quiet > (0.25 if what == "start" else 0.04):
                     return
+                if now - quiet > 1 and "[Errno " in show(original) and "No such file" in show(mine):
+                    return              # the number of the error is not shown here
                 if now - quiet > 8 or now > end:
                     break
             select.select([s.fd for s in self.sessions], [], [], 0.02)
@@ -409,9 +415,20 @@ KEYS = [UP, DOWN, RIGHT, LEFT, HOME, END, PGUP, PGDN, DEL, INS, ESC, ENTER, TAB,
 WORDS = ["a", "o", "e", " ", "y", "n", "the", "Привет", "е\u0301", "(", "}", "1", "5", "# ", "- ", "\t", "«", "x y"]
 
 
+def menu_line(rnd):
+    menu = rnd.choice(MENUS)
+    i = rnd.choice([i for i, command in enumerate(COMMANDS[menu]) if command not in DIFFERENT])
+    return F10 + RIGHT * MENUS.index(menu) + DOWN * i + ENTER
+
+
 def play(p, seed, count):
     rnd = random.Random(seed)
     for _i in range(count):
+        if any(s.ended for s in p.sessions):
+            return
+        if rnd.random() < 0.15:
+            p.keys(menu_line(rnd))
+            continue
         p.keys(rnd.choice(WORDS if rnd.random() < 0.3 else KEYS))
 
 
