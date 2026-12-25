@@ -255,11 +255,6 @@ def test_buttons_on_a_narrow_screen_keep_their_words(term, tmp_path):
     t.quit()
 
 
-def kill(t):
-    os.kill(t.pid, signal.SIGKILL)
-    _pid, t.exited = os.waitpid(t.pid, 0)
-
-
 def test_killed_while_another_window_has_the_same_file(term, tmp_path):
     f = make(tmp_path)
     one = term(f, cfg=OFF)
@@ -270,7 +265,7 @@ def test_killed_while_another_window_has_the_same_file(term, tmp_path):
     two.wait_for("Another ded window")
     two.keys("second ")
     two.quit()                              # its text is refused, not that of the first window
-    kill(one)
+    one.kill()
     t = term(f, cfg=OFF)
     t.wait_for("Restore it?")
     t.answer("y", "first text")

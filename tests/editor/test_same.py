@@ -147,8 +147,7 @@ class Pair:
     def close(self):
         for s in self.sessions:
             if s.exited is None:
-                os.kill(s.pid, 9)
-                os.waitpid(s.pid, 0)
+                s.kill()
             os.close(s.fd)
 
 

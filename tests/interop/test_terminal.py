@@ -42,6 +42,7 @@ class Term:
             command = command or [TOOL]
             os.execve(command[0], command, environment)
         self.fd, self.slave = master, slave
+        os.set_blocking(master, False)
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         self.raw = b""
@@ -54,11 +55,22 @@ class Term:
                 data = os.read(self.fd, 65536)
                 self.raw += data
                 self.stream.feed(data)
-            elif time.time() >= end:
+                if data:
+                    continue
+            if time.time() >= end:
                 return self
 
     def keys(self, data):
-        os.write(self.fd, data if isinstance(data, bytes) else data.encode())
+        data = data if isinstance(data, bytes) else data.encode()
+        end = time.time() + 60
+        while data:                 # reading meanwhile, or both sides may wait for each other
+            assert time.time() < end, "the program does not read:\n" + self.text()
+            if select.select([], [self.fd], [], 0.02)[1]:
+                try:
+                    data = data[os.write(self.fd, data[:1000]):]
+                except BlockingIOError:
+                    pass
+            self.pump()
         return self
 
     def text(self):
@@ -91,10 +103,12 @@ class Term:
     def close(self):
         if self.status is None:
             os.kill(self.pid, signal.SIGKILL)
-            os.waitpid(self.pid, 0)
+        # First of all: on macOS a process does not end until the terminal has taken what it has written
         for fd in (self.fd, self.slave):
             if fd is not None:
                 os.close(fd)
+        if self.status is None:
+            os.waitpid(self.pid, 0)
 
 
 @pytest.fixture
