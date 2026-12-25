@@ -39,6 +39,15 @@ void Filter::erase(Index first, Index last, Keep keep) {
     rows.erase(rows.begin() + first + 1, rows.begin() + last + 1);
 }
 
+void Filter::replace(Index first, Index last, Index lines, Keep keep) {
+    if (last > first) {
+        erase(first, last, keep);
+    }
+    if (lines > 0) {
+        insert(first, lines, false);
+    }
+}
+
 // ---------------------------------------------------------------- Folds
 Index Folds::run_end(Index row) const {
     Index i = row + 1;
@@ -85,6 +94,15 @@ void Folds::erase(Index first, Index last, Keep keep) {
     }
     rows.erase(rows.begin() + first + 1, rows.begin() + last + 1);
     while (unfold(first)) {
+    }
+}
+
+void Folds::replace(Index first, Index last, Index lines, Keep keep) {
+    if (last > first) {
+        erase(first, last, keep);
+    }
+    if (lines > 0) {
+        insert(first, lines, false);
     }
 }
 

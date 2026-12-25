@@ -2,6 +2,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <chrono>
 
 #include "document.h"
 #include "helpers.h"
@@ -458,6 +459,61 @@ TEST_CASE("replacing in a selection") {
     Doc breaks(U"a b\na c");
     CHECK(breaks.replace_all(a, {UR"(x\na)", a, true}) == 2);
     CHECK(breaks.text() == "x\na b\nx\na c");
+}
+
+TEST_CASE("thousands of replacements that add lines") {
+    // Above a limit all of them are made at once. The result must be the same as of a few.
+    const auto check = [](Index lines) {
+        Text text;
+        Text wanted;
+        for (Index i = 0; i < lines; ++i) {
+            text += i % 10 == 9 ? U"\n" : U"one two\n";
+            wanted += i % 10 == 9 ? U"\n" : U"one\nx\n";
+        }
+        Doc d(text);
+        const Marks marks{0, 5, 9, lines - 1, lines};
+        d.buffer.marks = marks;
+        d.buffer.spots = {{5, 2}, {lines, 0}};
+        d.buffer.folds.emplace(Rows(static_cast<size_t>(lines + 1)));
+        d.buffer.folds->fold(10, 12);
+        const Pattern pattern = regex(U" two");
+        CHECK(d.replace_all(pattern, Replacement(U"\\nx", pattern, true)) == lines / 10 * 9);
+        CHECK((d.buffer.text() == wanted));
+        const auto place = [](Index row) { return row + row / 10 * 9 + row % 10; };
+        CHECK((d.buffer.marks == Marks{0, 10, 18, place(lines - 1), place(lines)}));
+        CHECK((d.buffer.spots.front() == Position{place(5) + 1, 2}));
+        CHECK(std::ssize(d.buffer.folds->rows) == d.buffer.size());
+        CHECK(d.undo());
+        CHECK((d.buffer.text() == text));
+        CHECK((d.buffer.marks == marks));
+        CHECK(d.redo());
+        CHECK((d.buffer.text() == wanted));
+        d.buffer.marks = {place(20)};  // a bookmark that was set later stays at its line
+        CHECK(d.undo());
+        CHECK((d.buffer.marks == Marks{20}));
+        CHECK_FALSE(d.undo());
+    };
+    check(100);
+    check(2000);
+    const auto start = std::chrono::steady_clock::now();
+    check(300000);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(30));  // it was hours
+}
+
+TEST_CASE("formatting thousands of paragraphs") {
+    Text text;
+    Text wanted;
+    for (int i = 0; i < 100000; ++i) {
+        text += U"some words\nhere\n\n";
+        wanted += U"some words here\n\n";
+    }
+    Doc d(text);
+    const auto start = std::chrono::steady_clock::now();
+    d.format_all();
+    CHECK((d.buffer.text() == wanted));
+    CHECK(d.undo());
+    CHECK((d.buffer.text() == text));
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(30));
 }
 
 TEST_CASE("a replacement that fails changes nothing") {

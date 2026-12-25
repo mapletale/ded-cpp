@@ -46,6 +46,15 @@ class Buffer {
     Position insert(Position at, TextView text);  // returns the place after the text
     Text erase(Position a, Position b);           // returns the deleted text
     Position replace(Position a, Position b, TextView text);
+    // Lines first..last become the text.
+    struct Change {
+        Index first, last;
+        Text text;
+        Index added() const;  // lines; less than zero if there are fewer of them
+    };
+    // Changes that do not overlap, from the top. The result is the same as of replace() for each of them,
+    // but thousands of changes do not move the rest of the text every time.
+    void replace_lines(std::vector<Change> changes);
 
     // They return where the cursor was, or nothing if there is nothing to undo.
     std::optional<Position> undo();
@@ -105,10 +114,15 @@ class Buffer {
     std::function<Clock::time_point()> now = [] { return Clock::now(); };
 
   private:
+    struct Block {  // of lines
+        Index first;
+        Text before, after;
+    };
     struct Edit {
         bool inserted;
         Position at;
         Text text;
+        std::vector<Block> blocks = {};  // many changes at once instead of the three above
     };
     struct Group {
         uint64_t id;
@@ -125,6 +139,7 @@ class Buffer {
     void record(Edit edit);
     Position apply_insert(Position at, TextView text);
     void apply_erase(Position a, Position b);
+    void apply_blocks(const std::vector<Block>& blocks, bool undo);
 
     static constexpr uint64_t kNever = static_cast<uint64_t>(-1);
     std::vector<Text> lines_{Text()};

@@ -186,7 +186,7 @@ class Document {
     std::optional<Rows> fold_part(Index first, Index last) const;
     void set_fold_part(Index row, const std::optional<Rows>& part);
     std::optional<textutil::Range> paragraph(Index row) const;
-    Index format_lines(Index first, Index last, bool justify);
+    Text formatted(Index first, Index last, bool justify) const;  // these lines as one paragraph
     std::optional<Pattern::Match> selected_match(const Pattern& pattern) const;
     void pad(Index row, Index col);
     void draw_cell(Position at, boxdraw::Direction direction, int style);

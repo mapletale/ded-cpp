@@ -62,6 +62,32 @@ TEST_CASE("a save that fails leaves the text changed") {
     CHECK(buffer.path.empty());
 }
 
+TEST_CASE("a save that fails halfway is not a change by another program") {
+    const TempFolder folder;
+    const auto path = folder / "f";
+    spill(path, "old");
+    std::filesystem::create_hard_link(path, folder / "second name");  // so it is written over
+    Buffer buffer;
+    buffer.load(path);
+    type(buffer, U"something new ");
+    int left = 1;
+    files::testing::set_hook([&](std::string_view call, bool after) {
+        const bool fails = !after && call == "write" && left-- <= 0;
+        return fails ? std::make_error_code(std::errc::io_error) : std::error_code();
+    });
+    CHECK_THROWS_AS(buffer.save(path), files::DamagedFile);
+    files::testing::set_hook({});
+    CHECK(buffer.stamp == files::stamp(path));
+    spill(path, "written by another program");
+    const auto stamp = buffer.stamp;
+    files::testing::set_hook([](std::string_view call, bool after) {
+        return !after && call == "write" ? std::make_error_code(std::errc::io_error) : std::error_code();
+    });
+    CHECK_THROWS_AS(buffer.save(path), std::system_error);
+    files::testing::set_hook({});
+    CHECK(buffer.stamp == stamp);  // that change is still not known here
+}
+
 TEST_CASE("the backup has the old text") {
     const TempFolder folder;
     const auto path = folder / "f";
