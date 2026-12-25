@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# New commits in a pull request stop the tests of the old ones. Runs on main are never stopped.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  VCPKG_COMMIT: 9eec002df1cd109f8f104cd966a763daf9751489 # 2026.10.16, the same as in vcpkg.json
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux GCC, os: ubuntu-24.04, preset: vcpkg, cc: gcc, cxx: g++ }
+          - { name: Linux ARM64, os: ubuntu-24.04-arm, preset: vcpkg, cc: gcc, cxx: g++ }
+          - { name: Linux Clang with memory checks, os: ubuntu-24.04, preset: vcpkg-sanitize, cc: clang, cxx: clang++ }
+          - { name: macOS ARM64, os: macos-latest, preset: vcpkg, cc: clang, cxx: clang++ }
+          - { name: macOS Intel, os: macos-15-intel, preset: vcpkg, cc: clang, cxx: clang++ }
+          - { name: Windows, os: windows-latest, preset: vcpkg-windows, cc: cl, cxx: cl }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy ninja-build age autoconf automake libtool
+      - name: Tools on macOS
+        if: runner.os == 'macOS'
+        run: brew install ninja age autoconf automake libtool
+      - name: Compiler on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" >> $env:GITHUB_ENV }
+          }
+      - name: Get vcpkg
+        run: |
+          git clone -q --filter=blob:none https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout -q "$VCPKG_COMMIT"
+          if [ "$RUNNER_OS" = Windows ]; then
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          else
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          fi
+          mkdir -p "$RUNNER_TEMP/vcpkg-cache"
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-cache" >> "$GITHUB_ENV"
+      - name: Built libraries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-${{ matrix.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ matrix.os }}-${{ matrix.preset }}-
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Unit tests
+        run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Tests against the original ded and age
+        run: |
+          python -m pip install -q -r tests/interop/requirements.txt
+          bin="$GITHUB_WORKSPACE/build/${{ matrix.preset }}"
+          suffix=""
+          if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; bin=$(cygpath -m "$bin"); fi
+          cd tests/interop
+          DED="$bin/ded$suffix" DED_TESTTOOL="$bin/tests/ded_testtool$suffix" python -m pytest -q
+      - name: The program needs no other files
+        if: matrix.preset != 'vcpkg-sanitize'
+        run: |
+          case "$RUNNER_OS" in
+            Linux) ldd build/${{ matrix.preset }}/ded ;;
+            macOS) otool -L build/${{ matrix.preset }}/ded ;;
+            Windows) dumpbin -nologo -dependents build/${{ matrix.preset }}/ded.exe ;;
+          esac | tee needed.txt
+          if grep -iE 'sodium|utf8proc|msvcp|vcruntime' needed.txt; then exit 1; fi
+
+  style:
+    name: Code style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: |
+          pip install -q clang-format==23.1.8
+          clang-format --dry-run --Werror src/*.cpp src/*.h tests/*.cpp tests/*.h

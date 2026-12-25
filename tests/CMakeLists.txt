@@ -1,0 +1,17 @@
+find_package(doctest CONFIG REQUIRED)
+
+add_executable(ded_tests main.cpp test_check.cpp test_crypt.cpp test_encodings.cpp test_file_store.cpp
+                         test_text_format.cpp test_unicode.cpp)
+target_link_libraries(ded_tests PRIVATE ded_core doctest::doctest)
+if(NOT WIN32)
+  target_sources(ded_tests PRIVATE test_killed.cpp)
+endif()
+add_test(NAME unit COMMAND ded_tests --test-case-exclude=*killed*)
+add_test(NAME killed COMMAND ded_tests --test-case=*killed* --no-skip)
+if(WIN32)
+  set_tests_properties(killed PROPERTIES DISABLED ON)
+endif()
+
+# Lets the Python tests in tests/interop call the code directly
+add_executable(ded_testtool testtool.cpp)
+target_link_libraries(ded_testtool PRIVATE ded_core)
