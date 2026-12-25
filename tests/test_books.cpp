@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <random>
 
 #include "books.h"
@@ -76,6 +77,15 @@ TEST_CASE("archives: damage is noticed") {
     }
 }
 
+TEST_CASE("archives: a small file cannot take all the memory") {
+    const Bytes data = zip::pack({{"a", Bytes(size_t{100} << 20, ' ')}});
+    CHECK(data.size() < 1000000);
+    const zip::Reader archive(data);
+    CHECK(archive.read("a").has_value());
+    CHECK(archive.read("a").has_value());
+    CHECK_THROWS_AS(archive.read("a"), zip::Error);
+}
+
 TEST_CASE("XML: elements, text and references") {
     const xml::Element root = xml::parse(
         U"<?xml version='1.0'?><!DOCTYPE a [<!ENTITY x 'y'>]><!-- c --><a:b x:n='1 &amp; 2' m=\"é\">"
@@ -125,6 +135,18 @@ TEST_CASE("books: very deep and very long pages") {
     CHECK(read("a.md", repeated("[a", 20'000)) == 1);
     CHECK(read("a.md", repeated("> ", 20'000) + "text") == 1);
     CHECK(read("a.md", "# " + repeated("#", 20'000) + " x") <= 1);
+}
+
+TEST_CASE("books: line ends of Windows in a long text") {
+    Bytes data;
+    for (int i = 0; i < 200000; ++i) {
+        data += "a line of text\r\n\r\n";
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const books::Book book = books::read("a.txt", data);
+    CHECK(book.chapters.at(0).blocks.size() == 200000);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(30));
+    CHECK(books::read("a.txt", "one\r\rtwo\r\n\r\nthree\r").chapters.at(0).blocks.size() == 3);
 }
 
 TEST_CASE("books: a random damage gives a book or an error") {

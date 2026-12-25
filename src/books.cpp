@@ -55,6 +55,17 @@ Book read_archive(const std::string& name, ByteView data) {
     throw Error("no book inside the archive");
 }
 
+Text with_simple_line_ends(Text text) {
+    size_t size = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const bool pair = text[i] == U'\r' && i + 1 < text.size() && text[i + 1] == U'\n';
+        text[size++] = text[i] == U'\r' ? U'\n' : text[i];
+        i += pair ? 1 : 0;
+    }
+    text.resize(size);
+    return text;
+}
+
 Book read_any(const std::string& name, ByteView data, std::optional<Encoding> encoding) {
     const bool is_archive = data.starts_with("PK");
     if (!is_archive && ends_with_any(name, {".epub", ".docx", ".odt", ".fb2.zip"})) {
@@ -69,10 +80,8 @@ Book read_any(const std::string& name, ByteView data, std::optional<Encoding> en
     if (name.ends_with(".fb2") || data.substr(0, 2000).find("<FictionBook") != ByteView::npos) {
         return read_fb2(data);
     }
-    Text text = encodings::decode(data, encoding.value_or(encodings::detect(data)));
-    for (size_t at = 0; (at = text.find(U'\r', at)) != Text::npos; ++at) {
-        text.replace(at, at + 1 < text.size() && text[at + 1] == U'\n' ? 2 : 1, 1, U'\n');
-    }
+    const Text text =
+        with_simple_line_ends(encodings::decode(data, encoding.value_or(encodings::detect(data))));
     if (ends_with_any(name, {".htm", ".html", ".xhtml"})) {
         return read_html(text);
     }
