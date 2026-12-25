@@ -10,8 +10,8 @@
 #include <cerrno>
 #include <thread>
 
-#include "paths.h"
 #include "child_process.h"
+#include "paths.h"
 
 extern char** environ;  // NOLINT: the name is given by POSIX
 

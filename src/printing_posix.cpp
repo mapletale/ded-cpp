@@ -1,9 +1,9 @@
 #include <string>
 
+#include "child_process.h"
 #include "exporting.h"
 #include "paths.h"
 #include "printing.h"
-#include "child_process.h"
 #include "textutil.h"
 #include "unicode.h"
 

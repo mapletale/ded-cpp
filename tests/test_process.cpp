@@ -2,10 +2,10 @@
 
 #include <chrono>
 
+#include "child_process.h"
 #include "exporting.h"
 #include "helpers.h"
 #include "printing.h"
-#include "child_process.h"
 #include "user_folders.h"
 
 using namespace ded;

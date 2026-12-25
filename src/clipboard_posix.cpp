@@ -1,8 +1,8 @@
 #include <algorithm>
 #include <cstdlib>
 
-#include "clipboard.h"
 #include "child_process.h"
+#include "clipboard.h"
 #include "unicode.h"
 
 namespace ded::clipboard {

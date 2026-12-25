@@ -161,12 +161,12 @@ TEST_CASE("books: a random damage gives a book or an error") {
 }
 
 TEST_CASE("books: names of files") {
-    CHECK(books::is_book("Война и мир.FB2"));
+    CHECK(books::is_book(u8"Война и мир.FB2"));
     CHECK(books::is_book("a.fb2.zip"));
     CHECK(books::is_book("a.epub"));
     CHECK_FALSE(books::is_book("a.zip"));
     CHECK_FALSE(books::is_book("a.txt"));
-    CHECK(books::read("Мой рассказ.txt", "Текст").title == U"Мой рассказ");
+    CHECK(books::read(u8"Мой рассказ.txt", "Текст").title == U"Мой рассказ");
     CHECK(
         books::read("a.b.fb2.zip", zip::pack({{"x.fb2", "<FictionBook><body><p>x</p></body></FictionBook>"}}))
             .title == U"a.b");
