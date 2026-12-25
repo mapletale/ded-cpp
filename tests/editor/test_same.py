@@ -32,6 +32,7 @@ class Session(Term):
 
     def execute(self, args, env):
         env["ESCDELAY"] = "25"
+        env.update(LINES=str(self.rows), COLUMNS=str(self.cols))    # curses believes them more than the terminal
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         os.execve(self.command[0], self.command + [str(a) for a in args], env)
 

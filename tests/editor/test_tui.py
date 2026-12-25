@@ -66,6 +66,8 @@ class Term:
         (tmp_path / "tmp").mkdir(exist_ok=True)     # the journal skips temporary files
         env.pop("WAYLAND_DISPLAY", None)
         env.pop("DISPLAY", None)
+        env.pop("LINES", None)
+        env.pop("COLUMNS", None)
         env["PATH"] = str(tmp_path / "no programs")     # tests that run together would share the clipboard
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
