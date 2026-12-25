@@ -124,7 +124,8 @@ def term():
 
 
 def check_restored(t):
-    assert termios.tcgetattr(t.slave) == t.before
+    if sys.platform != "darwin":    # there the terminal is gone together with the first process of its session
+        assert termios.tcgetattr(t.slave) == t.before
     left = t.raw[t.raw.rindex(b"\x1b[?1000l"):]
     for command in (b"\x1b[?2004l", b"\x1b[?7h", b"\x1b[?25h", b"\x1b[0m", b"\x1b[0 q"):
         assert command in left
@@ -201,6 +202,17 @@ def test_a_crash_leaves_a_usable_terminal(term):
     t.keys("\x18")
     assert os.WTERMSIG(t.wait()) == signal.SIGABRT
     check_restored(t)
+
+
+@pytest.mark.parametrize("key", ["\x11", "\x18"])
+def test_the_shell_gets_its_terminal_back(term, tmp_path, key):
+    """The program is started from a shell and ends by itself or crashes."""
+    t = term(command=["/bin/sh", "-c", 'stty -g > "$1/before"; "$2"; stty -g > "$1/after"', "sh", str(tmp_path), TOOL])
+    t.wait_for("ready")
+    assert (tmp_path / "before").read_text().strip()
+    t.keys(key)
+    t.wait()
+    assert (tmp_path / "after").read_text() == (tmp_path / "before").read_text()
 
 
 def test_stopped_and_continued(term):
