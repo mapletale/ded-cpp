@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "textutil.h"
+#include "unicode.h"
 
 namespace ded {
 namespace {
@@ -10,8 +10,12 @@ constexpr size_t kMaxItems = 100;
 constexpr size_t kMaxCharacters = 5'000'000;
 }  // namespace
 
-void Trash::add(Text text, Kind kind, std::string where) {
-    if (textutil::is_blank(text)) {
+void Trash::add(PackedText text, Kind kind, std::string where) {
+    size_t at = 0;
+    while (at < text.size() && unicode::is_space(text[at])) {
+        ++at;
+    }
+    if (at == text.size()) {
         return;
     }
     std::erase_if(items_, [&](const Item& item) { return item.kind == kind && item.text == text; });

@@ -6,6 +6,7 @@
 
 #include "bytes.h"
 #include "encodings.h"
+#include "packed_text.h"
 
 namespace ded {
 
@@ -21,7 +22,7 @@ struct TextFormat {
 };
 
 struct DecodedText {
-    std::vector<Text> lines;  // at least one, without line ends
+    Lines lines;  // at least one, without line ends
     TextFormat format;
     bool mixed_line_ends = false;  // the file had different line ends; saving makes them the same
     bool lossy = false;            // the file has bytes that saving cannot write back
@@ -31,6 +32,6 @@ struct DecodedText {
 DecodedText decode_text(ByteView data, std::optional<Encoding> encoding = std::nullopt);
 
 // The content of a file with these lines. Throws encodings::CannotEncode.
-Bytes encode_text(const std::vector<Text>& lines, const TextFormat& format);
+Bytes encode_text(const Lines& lines, const TextFormat& format);
 
 }  // namespace ded

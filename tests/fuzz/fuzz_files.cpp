@@ -15,8 +15,8 @@ void check(ByteView data, std::optional<Encoding> encoding) {
     for (const Text& line : text.lines) {
         REQUIRE(line.find(U'\n') == Text::npos || text.format.line_end == LineEnd::cr);
     }
-    const Text whole = textutil::join(text.lines, U"\n");
-    REQUIRE(recovery::unpack(recovery::pack(whole)) == whole);
+    const Text whole = textutil::join({text.lines.begin(), text.lines.end()}, U"\n");
+    REQUIRE(recovery::unpack(recovery::pack(text.lines)) == whole);
     Bytes saved;
     try {
         saved = encode_text(text.lines, text.format);
@@ -31,7 +31,9 @@ void check(ByteView data, std::optional<Encoding> encoding) {
         REQUIRE(saved == data || (marked && saved.ends_with(data) && saved.size() <= data.size() + 3));
     }
     const DecodedText again = decode_text(saved, text.format.encoding);
-    REQUIRE(textutil::join(again.lines, U"\n") == whole);
+    REQUIRE((again.lines == text.lines) ==
+            (textutil::join({again.lines.begin(), again.lines.end()}, U"\n") == whole));
+    REQUIRE(again.lines == text.lines);
 }
 
 }  // namespace

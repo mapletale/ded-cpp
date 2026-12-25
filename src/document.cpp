@@ -73,7 +73,7 @@ void Document::remember_spot() {
 
 // ================================================================ the cursor
 Index Document::cursor_x() const {
-    return textutil::col_to_x(line(), cursor_.col, tabs());
+    return textutil::col_to_x(*buffer.shared_line(cursor_.row), cursor_.col, tabs());
 }
 
 Index Document::virtual_x() const {
@@ -89,7 +89,7 @@ void Document::set_cursor(Position to) {
 void Document::move_left() {
     if (cursor_.col > 0) {
         --cursor_.col;
-        while (cursor_.col > 0 && unicode::width(line()[cursor_.col]) == 0) {
+        while (cursor_.col > 0 && unicode::width(buffer.at(cursor_)) == 0) {
             --cursor_.col;
         }
     } else if (const Index row = previous_row(cursor_.row); row >= 0) {
@@ -99,9 +99,9 @@ void Document::move_left() {
 }
 
 void Document::move_right() {
-    if (cursor_.col < std::ssize(line())) {
+    if (cursor_.col < buffer.length(cursor_.row)) {
         ++cursor_.col;
-        while (cursor_.col < std::ssize(line()) && unicode::width(line()[cursor_.col]) == 0) {
+        while (cursor_.col < buffer.length(cursor_.row) && unicode::width(buffer.at(cursor_)) == 0) {
             ++cursor_.col;
         }
     } else if (const Index row = next_row(cursor_.row); row >= 0) {
@@ -118,7 +118,7 @@ void Document::move_vertically(Index rows) {
         return;
     }
     cursor_.row = row;
-    cursor_.col = textutil::x_to_col(line(), wanted_x_, tabs());
+    cursor_.col = textutil::x_to_col(*buffer.shared_line(cursor_.row), wanted_x_, tabs());
 }
 
 void Document::move_home() {
@@ -128,7 +128,7 @@ void Document::move_home() {
 }
 
 void Document::move_end() {
-    cursor_.col = std::ssize(line());
+    cursor_.col = buffer.length(cursor_.row);
     remember_column();
 }
 
@@ -137,17 +137,17 @@ void Document::move_word_left() {
     if (cursor_.col == 0 && above >= 0) {
         place(above, buffer.length(above));
     } else {
-        cursor_.col = textutil::word_left(line(), cursor_.col);
+        cursor_.col = textutil::word_left(*buffer.shared_line(cursor_.row), cursor_.col);
     }
     remember_column();
 }
 
 void Document::move_word_right() {
     const Index below = next_row(cursor_.row);
-    if (cursor_.col >= std::ssize(line()) && below >= 0) {
+    if (cursor_.col >= buffer.length(cursor_.row) && below >= 0) {
         place(below, 0);
     } else {
-        cursor_.col = textutil::word_right(line(), cursor_.col);
+        cursor_.col = textutil::word_right(*buffer.shared_line(cursor_.row), cursor_.col);
     }
     remember_column();
 }
@@ -187,19 +187,20 @@ void Document::move_virtually(Index columns) {
 
 void Document::set_virtual_x(Index x) {
     wanted_x_ = std::max<Index>(0, x);
-    cursor_.col = textutil::x_to_col(line(), wanted_x_, tabs());
+    cursor_.col = textutil::x_to_col(*buffer.shared_line(cursor_.row), wanted_x_, tabs());
 }
 
 bool Document::match_bracket() {
     Index col = cursor_.col;
     const auto is_bracket = [&](Index i) {
-        return i >= 0 && i < std::ssize(line()) &&
-               (kOpening.find(line()[i]) != TextView::npos || kClosing.find(line()[i]) != TextView::npos);
+        return i >= 0 && i < buffer.length(cursor_.row) &&
+               (kOpening.find(buffer.at({cursor_.row, i})) != TextView::npos ||
+                kClosing.find(buffer.at({cursor_.row, i})) != TextView::npos);
     };
     if (!is_bracket(col) && !is_bracket(--col)) {
         return false;
     }
-    const char32_t mine = line()[col];
+    const char32_t mine = buffer.at({cursor_.row, col});
     const size_t opening = kOpening.find(mine);
     const Index step = opening != TextView::npos ? 1 : -1;
     const char32_t other = step > 0 ? kClosing[opening] : kOpening[kClosing.find(mine)];
@@ -425,7 +426,7 @@ void Document::select_word() {
 
 void Document::select_line() {
     const Index below = next_row(cursor_.row);
-    const Position end = below >= 0 ? Position{below, 0} : Position{cursor_.row, std::ssize(line())};
+    const Position end = below >= 0 ? Position{below, 0} : Position{cursor_.row, buffer.length(cursor_.row)};
     select({cursor_.row, 0}, end);
 }
 
@@ -444,7 +445,7 @@ textutil::Range Document::columns(Index row, Index x1, Index x2) const {
     return {textutil::x_to_col(text, x1, tabs()), textutil::x_to_col(text, x2, tabs())};
 }
 
-Text Document::selection_text() const {
+PackedText Document::packed_selection() const {
     if (!has_selection()) {
         return {};
     }
@@ -457,11 +458,11 @@ Text Document::selection_text() const {
             piece += spaces(r.right - r.left - textutil::display_width(piece, tabs()));
             out.push_back(std::move(piece));
         }
-        return textutil::join(out, U"\n");
+        return PackedText(textutil::join(out, U"\n"));
     }
     const auto [from, to] = selection_range();
     if (!buffer.filter || from.row == to.row) {
-        return buffer.get_text(from, to);
+        return buffer.packed_text(from, to);
     }
     for (const Index row : shown_rows(from.row, to.row)) {
         out.push_back(buffer.line(row));
@@ -470,7 +471,7 @@ Text Document::selection_text() const {
         out.back().resize(std::min(out.back().size(), static_cast<size_t>(to.col)));
         out.front().erase(0, static_cast<size_t>(from.col));
     }
-    return textutil::join(out, U"\n");
+    return PackedText(textutil::join(out, U"\n"));
 }
 
 Document::Size Document::selection_size() const {
@@ -520,7 +521,7 @@ std::map<Index, textutil::Range> Document::selected_spans() const {
 }
 
 // ================================================================ removing the selection
-void Document::to_trash(Text text, Trash::Kind kind, Index row) const {
+void Document::to_trash(PackedText text, Trash::Kind kind, Index row) const {
     if (settings_->trash != nullptr) {
         const std::u8string name = buffer.path.filename().u8string();
         settings_->trash->add(std::move(text), kind,
@@ -534,7 +535,7 @@ bool Document::remove_selection(bool keep_in_trash) {
         return false;
     }
     if (keep_in_trash && settings_->trash != nullptr) {
-        to_trash(selection_text(), column_ ? Trash::Kind::column : Trash::Kind::block,
+        to_trash(packed_selection(), column_ ? Trash::Kind::column : Trash::Kind::block,
                  std::min(anchor_->row, cursor_.row));
     }
     if (column_) {
@@ -659,7 +660,7 @@ void Document::type(char32_t ch) {
     const bool space = ch == U' ' || ch == U'\t';
     const Step step(*this, space ? EditKind::space : EditKind::type);
     const bool replaced = remove_selection();
-    if (overwrite && !replaced && cursor_.col < std::ssize(line())) {
+    if (overwrite && !replaced && cursor_.col < buffer.length(cursor_.row)) {
         buffer.erase(cursor_, {cursor_.row, cursor_.col + 1});
     }
     cursor_ = buffer.insert(cursor_, TextView(&ch, 1));
@@ -704,11 +705,13 @@ void Document::newline() {
         indent = textutil::leading_space(line()).substr(0, static_cast<size_t>(cursor_.col));
     }
     // Remove trailing spaces before the break
+    const Text old = line();
     Index col = cursor_.col;
-    while (col > std::ssize(indent) && col > 0 && (line()[col - 1] == U' ' || line()[col - 1] == U'\t')) {
+    while (col > std::ssize(indent) && col > 0 &&
+           (old[static_cast<size_t>(col) - 1] == U' ' || old[static_cast<size_t>(col) - 1] == U'\t')) {
         --col;
     }
-    if (col < cursor_.col && !textutil::is_blank(TextView(line()).substr(0, static_cast<size_t>(col)))) {
+    if (col < cursor_.col && !textutil::is_blank(TextView(old).substr(0, static_cast<size_t>(col)))) {
         buffer.erase({cursor_.row, col}, cursor_);
         cursor_.col = col;
     }
@@ -748,11 +751,11 @@ void Document::backspace() {
         // that is all
     } else if (cursor_.col > 0) {
         Index col = cursor_.col - 1;
-        const TextView before = TextView(line()).substr(0, static_cast<size_t>(cursor_.col));
+        const Text before = line().substr(0, static_cast<size_t>(cursor_.col));
         if (settings_->expand_tabs && before.find_first_not_of(U' ') == TextView::npos) {
             col = col / settings_->tab_width * settings_->tab_width;  // to the previous tab stop
         } else {
-            while (col > 0 && unicode::width(line()[col]) == 0) {
+            while (col > 0 && unicode::width(buffer.at({cursor_.row, col})) == 0) {
                 --col;
             }
         }
@@ -767,7 +770,7 @@ void Document::backspace() {
 }
 
 void Document::erase_right() {
-    const Index size = std::ssize(line());
+    const Index size = buffer.length(cursor_.row);
     if (cursor_.col == size && is_hidden_beside(1)) {
         return;
     }
@@ -778,7 +781,7 @@ void Document::erase_right() {
     }
     if (cursor_.col < size) {
         Index end = cursor_.col + 1;
-        while (end < size && unicode::width(line()[end]) == 0) {
+        while (end < size && unicode::width(buffer.at({cursor_.row, end})) == 0) {
             ++end;
         }
         buffer.erase(cursor_, {cursor_.row, end});
@@ -796,7 +799,7 @@ void Document::erase_word_left() {
     }
     const Step step(*this);
     if (!remove_selection()) {
-        const Index col = textutil::word_left(line(), cursor_.col);
+        const Index col = textutil::word_left(*buffer.shared_line(cursor_.row), cursor_.col);
         buffer.erase({cursor_.row, col}, cursor_);
         cursor_.col = col;
     }
@@ -804,7 +807,7 @@ void Document::erase_word_left() {
 }
 
 void Document::erase_word_right() {
-    if (!has_selection() && cursor_.col >= std::ssize(line())) {
+    if (!has_selection() && cursor_.col >= buffer.length(cursor_.row)) {
         buffer.close_group();
         clear_selection();
         erase_right();
@@ -812,14 +815,15 @@ void Document::erase_word_right() {
     }
     const Step step(*this);
     if (!remove_selection()) {
-        buffer.erase(cursor_, {cursor_.row, textutil::word_right(line(), cursor_.col)});
+        buffer.erase(cursor_,
+                     {cursor_.row, textutil::word_right(*buffer.shared_line(cursor_.row), cursor_.col)});
     }
 }
 
 void Document::erase_to_line_end() {
     const Step step(*this);
     clear_selection();
-    buffer.erase(cursor_, {cursor_.row, std::ssize(line())});
+    buffer.erase(cursor_, {cursor_.row, buffer.length(cursor_.row)});
 }
 
 // ================================================================ whole lines
@@ -834,7 +838,7 @@ Text Document::erase_line(bool keep_in_trash) {
     }
     Text text = textutil::join(taken, U"\n");
     if (keep_in_trash) {
-        to_trash(text, Trash::Kind::lines, first);
+        to_trash(PackedText(text), Trash::Kind::lines, first);
     }
     Index row = first;
     if (std::ssize(rows) < last - first + 1) {
@@ -852,7 +856,7 @@ Text Document::erase_line(bool keep_in_trash) {
     const Rows* hidden_rows = hidden();
     const bool moved = hidden_rows != nullptr && (*hidden_rows)[cursor_.row] != 0;
     snap();
-    cursor_.col = textutil::x_to_col(line(), moved ? wanted_x_ : wanted, tabs());
+    cursor_.col = textutil::x_to_col(*buffer.shared_line(cursor_.row), moved ? wanted_x_ : wanted, tabs());
     return text;
 }
 
@@ -987,7 +991,7 @@ Index Document::strip_trailing() {
             ++count;
         }
     }
-    cursor_.col = std::min(cursor_.col, std::ssize(line()));
+    cursor_.col = std::min(cursor_.col, buffer.length(cursor_.row));
     return count;
 }
 

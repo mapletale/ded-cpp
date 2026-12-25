@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "bytes.h"
+#include "packed_text.h"
 
 namespace ded {
 
@@ -12,11 +12,14 @@ class Trash {
   public:
     enum class Kind { lines, block, column };
     struct Item {
-        Text text;
+        PackedText text;
         Kind kind;
         std::string where;  // "file.txt:12"
     };
-    void add(Text text, Kind kind, std::string where);
+    void add(const Text& text, Kind kind, std::string where) {
+        add(PackedText(text), kind, std::move(where));
+    }
+    void add(PackedText text, Kind kind, std::string where);
     const std::vector<Item>& items() const { return items_; }  // the newest first
 
   private:

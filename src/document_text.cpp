@@ -144,8 +144,8 @@ Index Document::plain_letters() {
 // Only the part that differs is touched, so bookmarks and the cursor stay with their lines.
 void Document::set_text(TextView text) {
     const std::vector<Text> fresh = textutil::split_lines(text);
-    const std::vector<Text>& old = buffer.lines();
-    const Index old_size = std::ssize(old);
+    const Lines& old = buffer.lines();
+    const Index old_size = buffer.size();
     const Index new_size = std::ssize(fresh);
     const Index common = std::min(old_size, new_size);
     Index head = 0;
@@ -447,7 +447,7 @@ void Document::pad(Index row, Index col) {
 
 void Document::draw_cell(Position at, boxdraw::Direction direction, int style) {
     pad(at.row, at.col + 1);
-    const char32_t old = buffer.line(at.row)[at.col];
+    const char32_t old = buffer.at(at);
     boxdraw::Links links =
         drawn_ && drawn_->at == at && drawn_->character == old ? drawn_->links : boxdraw::links_of(old);
     links.at(direction) = style;
@@ -503,7 +503,7 @@ bool Document::draw_box(int style) {
             buffer.insert({r, buffer.length(r)}, Text(static_cast<size_t>(missing), U' '));
         }
         const Index col = textutil::x_to_col(buffer.line(r), cx, tabs());
-        const char32_t old = buffer.line(r)[col];
+        const char32_t old = buffer.at({r, col});
         boxdraw::Links links = boxdraw::links_of(old);
         const bool edge = r == box.top || r == box.bottom;
         const bool side = cx == box.left || cx == box.right;

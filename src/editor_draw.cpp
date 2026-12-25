@@ -263,8 +263,8 @@ void Editor::draw_status() {
     }
     parts.push_back(
         {say(" Ln %d/%d  Col %d ", d.cursor().row + 1, b.size(), d.virtual_x() + 1), Role::status_hi, 0});
-    if (config_.show_whitespace && d.cursor().col < std::ssize(d.line())) {
-        const auto ch = static_cast<uint32_t>(d.line()[static_cast<size_t>(d.cursor().col)]);
+    if (config_.show_whitespace && d.cursor().col < d.buffer.length(d.cursor().row)) {
+        const auto ch = static_cast<uint32_t>(d.buffer.at(d.cursor()));
         parts.push_back({say(" U+%04X ", ch), Role::status, 3});
     }
     parts.push_back({say(" %s ", encodings::short_name(b.format.encoding)), Role::status, 3});
@@ -317,7 +317,8 @@ void Editor::draw_status() {
 
 // ------------------------------------------------------------ the text
 std::vector<Index> Editor::wrap_points(const Pane& pane, Index line) const {
-    return textutil::wrap_points(pane.text->doc.buffer.line(line), pane.text_width, settings_->tab_width);
+    return textutil::wrap_points(*pane.text->doc.buffer.shared_line(line), pane.text_width,
+                                 settings_->tab_width);
 }
 
 void Editor::scroll_to_cursor(Pane& pane) {
@@ -381,7 +382,8 @@ std::vector<Editor::Pane::Row> Editor::visible_rows(const Pane& pane) const {
     Index part = pane.top_part;
     for (Index line = pane.top; line >= 0 && line < d.buffer.size() && std::ssize(rows) < pane.height;
          line = d.next_row(line)) {
-        const Text& text = d.buffer.line(line);
+        const auto unpacked = d.buffer.shared_line(line);
+        const Text& text = *unpacked;
         if (!config_.word_wrap) {
             rows.push_back({line, 0, std::ssize(text), pane.left, true});
             continue;
@@ -544,7 +546,8 @@ void Editor::draw_row(const Pane& pane, const Pane::Row& row, int y, const RowLo
     Screen& screen = ui_.screen();
     const int cols = screen.size().cols;
     const Document& d = pane.text->doc;
-    const Text& line = d.buffer.line(row.line);
+    const auto unpacked = d.buffer.shared_line(row.line);
+    const Text& line = *unpacked;
     const Index length = std::ssize(line);
     const int tab = settings_->tab_width;
     const bool here = look.active && row.line == d.cursor().row;

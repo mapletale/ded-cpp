@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include "bytes.h"
+#include "packed_text.h"
 #include "shared_file.h"
 #include "text_format.h"
 
@@ -28,7 +28,7 @@ inline constexpr const char* kUntitled = "untitled";
 std::string key_of(const path& file);  // an empty path is a new document
 
 // Any text as bytes, also with halves of character pairs in it.
-Bytes pack(TextView text);
+Bytes pack(const Lines& lines);
 Text unpack(ByteView data);
 
 struct About {

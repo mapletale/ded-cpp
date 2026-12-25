@@ -276,7 +276,7 @@ void Editor::cmd_sum_block() {
 void Editor::offer_result(const Text& title, const Text& text, const Text& result, const Text& separator) {
     const int button = ui_.ask({title, text, {say("&Insert"), say("&Copy"), say("Clo&se")}});
     if (button == 1) {
-        set_clipboard(result, false);
+        set_clipboard(PackedText(result), false);
         message(say("Copied: %s", result));
     }
     if (button != 0) {
@@ -312,7 +312,7 @@ void Editor::cmd_calc() {
         }
         return;
     }
-    const TextView before = TextView(d.line()).substr(0, static_cast<size_t>(d.cursor().col));
+    const Text before = d.line().substr(0, static_cast<size_t>(d.cursor().col));
     const auto found = calc::evaluate_tail(before);
     if (found && textutil::strip(before).ends_with(U'=')) {
         d.insert_text((before.ends_with(U' ') ? U"" : U" ") + found->answer);
@@ -354,7 +354,7 @@ void Editor::calculate_in_window(const Text& expression) {
         return;
     }
     if (result->copy) {
-        set_clipboard(result->answer, false);
+        set_clipboard(PackedText(result->answer), false);
         message(say("Copied: %s", result->answer));
         return;
     }

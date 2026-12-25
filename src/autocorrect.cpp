@@ -160,7 +160,7 @@ char32_t AutoCorrect::capitalize(const Document& doc, char32_t ch) const {
         return ch;
     }
     const auto [row, col] = doc.cursor();
-    const TextView before = TextView(doc.line()).substr(0, static_cast<size_t>(col));
+    const Text before = doc.line().substr(0, static_cast<size_t>(col));
     const char32_t capital = unicode::to_upper(ch);
     const auto ends_sentence = [](TextView text) { return contains(U".!?", text.back()); };
     if (textutil::is_blank(before)) {
@@ -223,7 +223,7 @@ void AutoCorrect::after_type(Document& doc, char32_t ch) const {
 
 bool AutoCorrect::make_dash(Document& doc) {
     const Index col = doc.cursor().col;
-    const TextView before = TextView(doc.line()).substr(0, static_cast<size_t>(col) - 1);
+    const Text before = doc.line().substr(0, static_cast<size_t>(col) - 1);
     const size_t size = before.size();
     if (before.ends_with(U"--") && (size == 2 || before[size - 3] != U'-')) {
         replace(doc, col - 3, col - 1, U"—");
@@ -237,13 +237,13 @@ bool AutoCorrect::make_dash(Document& doc) {
 }
 
 bool AutoCorrect::fix_word(Document& doc, Index end) const {
-    const TextView line = doc.line();
+    const Text line = doc.line();
     const auto last = static_cast<size_t>(end);
     size_t start = last;
     while (start > 0 && is_letter_or_digit(line[start - 1])) {
         --start;
     }
-    const TextView word = line.substr(start, last - start);
+    const TextView word = TextView(line).substr(start, last - start);
     if (word.empty() || (start > 0 && contains(U"'’-/\\.@", line[start - 1])) ||
         (last < line.size() && contains(U"'’", line[last]))) {
         return false;

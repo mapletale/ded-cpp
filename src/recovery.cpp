@@ -59,12 +59,22 @@ std::string key_of(const path& file) {
                         : sha1_hex(unicode::to_utf8(paths::to_text(paths::absolute(file)))).substr(0, 20);
 }
 
-Bytes pack(TextView text) {
+Bytes pack(const Lines& lines) {
     // Bytes that could not be decoded are written as three bytes too, unlike in to_utf8()
     Bytes out;
-    out.reserve(text.size() * 2);
-    for (const char32_t ch : text) {
-        unicode::append_utf8(out, ch);
+    size_t size = 0;
+    for (const PackedText& line : lines.packed) {
+        size += line.size() + 1;
+    }
+    out.reserve(size);
+    bool first = true;
+    for (const Text& line : lines) {
+        if (!std::exchange(first, false)) {
+            out += '\n';
+        }
+        for (const char32_t ch : line) {
+            unicode::append_utf8(out, ch);
+        }
     }
     return out;
 }

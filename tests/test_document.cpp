@@ -693,9 +693,9 @@ TEST_CASE("deleted text is kept") {
     d.select({0, 0}, {0, 2});
     d.erase_right();
     REQUIRE(trash.items().size() == 2);
-    CHECK(u8(trash.items()[0].text) == "on");
+    CHECK(u8(trash.items()[0].text.text()) == "on");
     CHECK(trash.items()[0].kind == Trash::Kind::block);
-    CHECK(u8(trash.items()[1].text) == "two");
+    CHECK(u8(trash.items()[1].text.text()) == "two");
     CHECK(trash.items()[1].where == "имя.txt:2");
 }
 

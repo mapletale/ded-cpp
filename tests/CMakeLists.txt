@@ -17,6 +17,7 @@ add_executable(
   test_hex.cpp
   test_input.cpp
   test_json.cpp
+  test_packed_text.cpp
   test_process.cpp
   test_recovery.cpp
   test_screen.cpp

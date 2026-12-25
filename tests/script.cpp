@@ -73,7 +73,7 @@ Json state_of(const Document& d, const Trash& trash) {
     out["overwrite"] = d.overwrite;
     out["trash"] = Json::array();
     for (const Trash::Item& item : trash.items()) {
-        out["trash"].push_back({json_of(item.text), static_cast<int>(item.kind), item.where});
+        out["trash"].push_back({json_of(item.text.text()), static_cast<int>(item.kind), item.where});
     }
     const auto statistics = d.statistics();
     out["statistics"] = {statistics.lines, statistics.words, statistics.characters};

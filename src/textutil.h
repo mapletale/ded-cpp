@@ -47,6 +47,16 @@ TextView leading_space(TextView line);               // spaces and tabs
 bool is_blank(TextView line);                        // nothing but spaces of any kind
 TextView strip(TextView text, TextView characters);  // from both ends
 TextView strip(TextView text);                       // spaces of any kind
+// A part of a temporary text must not outlive it, so these give a copy.
+inline Text leading_space(Text&& line) {
+    return Text(leading_space(TextView(line)));
+}
+inline Text strip(Text&& text, TextView characters) {
+    return Text(strip(TextView(text), characters));
+}
+inline Text strip(Text&& text) {
+    return Text(strip(TextView(text)));
+}
 
 // Words between spaces and tabs only: no-break and other special spaces are a part of the text.
 std::vector<Text> split_words(TextView text);

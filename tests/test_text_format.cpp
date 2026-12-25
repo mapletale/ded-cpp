@@ -85,3 +85,42 @@ TEST_CASE("random bytes come back unless the line ends were mixed") {
         }
     }
 }
+
+TEST_CASE("a big file is read and written in pieces, and nothing is lost between them") {
+    std::mt19937 random(7);
+    for (const Encoding encoding : encodings::all()) {
+        for (const LineEnd end : {LineEnd::lf, LineEnd::crlf, LineEnd::cr}) {
+            std::vector<Text> lines;
+            size_t size = 0;
+            const bool is_unicode = encoding == Encoding::utf8 || encoding == Encoding::utf8_bom;
+            while (size < 3'000'000) {
+                Text line(random() % 5 == 0 ? random() % 5000 : random() % 60, U'a');
+                for (size_t i = 0; i < line.size(); i += 7) {
+                    line[i] = is_unicode && i % 3 == 0 ? U'\uFEFF' : U'z';
+                }
+                size += line.size() + 1;
+                lines.push_back(std::move(line));
+            }
+            const TextFormat format{encoding, end, false};
+            const Bytes data = encode_text(lines, format);
+            const DecodedText text = decode_text(data, encoding);
+            CHECK((text.lines == Lines(lines)));
+            CHECK(text.format.line_end == end);
+            CHECK_FALSE(text.mixed_line_ends);
+            CHECK_FALSE(text.lossy);
+            CHECK((encode_text(text.lines, text.format) == data));
+        }
+    }
+}
+
+TEST_CASE("the place of a character that cannot be written, in a big text") {
+    std::vector<Text> lines(100000, Text(50, U'a'));
+    lines[90000][7] = U'日';
+    try {
+        encode_text(lines, {Encoding::cp1251, LineEnd::crlf, false});
+        FAIL("written");
+    } catch (const encodings::CannotEncode& error) {
+        CHECK(error.character == U'日');
+        CHECK(error.position == 90000 * 52 + 7);
+    }
+}

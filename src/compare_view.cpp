@@ -24,9 +24,7 @@ class CompareView {
         auto operator<=>(const Place&) const = default;
     };
 
-    const Text& line(int side, Index number) const {
-        return texts_[static_cast<size_t>(side)].lines[static_cast<size_t>(number)];
-    }
+    Text line(int side, Index number) const { return texts_[static_cast<size_t>(side)].lines[number]; }
     const ComparedRow& row(Index i) const { return result_.rows[static_cast<size_t>(i)]; }
     Index number(int side, Index i) const { return side == 0 ? row(i).left : row(i).right; }
     Index start() const { return result_.starts[static_cast<size_t>(current_)]; }

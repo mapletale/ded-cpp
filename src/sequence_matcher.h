@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <map>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -77,7 +76,7 @@ class SequenceMatcher {
     }
     // Not less than ratio(), and much faster
     double quick_ratio() const {
-        std::map<Item, Index> left;
+        std::unordered_map<Item, Index> left;
         for (const Item& item : b_) {
             ++left[item];
         }
@@ -131,7 +130,7 @@ class SequenceMatcher {
     }
 
     std::span<const Item> a_, b_;
-    std::map<Item, std::vector<Index>> places_;  // in b
+    std::unordered_map<Item, std::vector<Index>> places_;  // in b
 };
 
 }  // namespace ded

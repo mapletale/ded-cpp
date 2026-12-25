@@ -8,12 +8,12 @@
 using namespace ded;
 
 TEST_CASE("the command that gives a text to the terminal") {
-    CHECK(clipboard::terminal_sequence(U"", false) == "\x1b]52;c;\x07");
-    CHECK(clipboard::terminal_sequence(U"a", false) == "\x1b]52;c;YQ==\x07");
-    CHECK(clipboard::terminal_sequence(U"ab", false) == "\x1b]52;c;YWI=\x07");
-    CHECK(clipboard::terminal_sequence(U"Привет", false) == "\x1b]52;c;0J/RgNC40LLQtdGC\x07");
-    CHECK(clipboard::terminal_sequence(U"a", true) == "\x1bPtmux;\x1b\x1b]52;c;YQ==\x07\x1b\\");
-    CHECK(clipboard::terminal_sequence(Text(200'000, U'a'), false).empty());
+    CHECK(clipboard::terminal_sequence(PackedText(U""), false) == "\x1b]52;c;\x07");
+    CHECK(clipboard::terminal_sequence(PackedText(U"a"), false) == "\x1b]52;c;YQ==\x07");
+    CHECK(clipboard::terminal_sequence(PackedText(U"ab"), false) == "\x1b]52;c;YWI=\x07");
+    CHECK(clipboard::terminal_sequence(PackedText(U"Привет"), false) == "\x1b]52;c;0J/RgNC40LLQtdGC\x07");
+    CHECK(clipboard::terminal_sequence(PackedText(U"a"), true) == "\x1bPtmux;\x1b\x1b]52;c;YQ==\x07\x1b\\");
+    CHECK(clipboard::terminal_sequence(PackedText(Text(200'000, U'a')), false).empty());
 }
 
 #if defined(__linux__)
@@ -55,7 +55,7 @@ TEST_CASE("copying and pasting through another program") {
     while (text.size() < 300'000) {  // more than a pipe holds
         text += text;
     }
-    CHECK(clipboard::copy(text));
+    CHECK(clipboard::copy(PackedText(text)));
     Text wanted = text;
     std::erase(wanted, U'\r');
     CHECK(clipboard::paste() == wanted);
@@ -64,13 +64,13 @@ TEST_CASE("copying and pasting through another program") {
 TEST_CASE("a clipboard that fails or hangs does not stop the editor") {
     {
         const FakeClipboard fake("exit 1\n");
-        CHECK_FALSE(clipboard::copy(U"a"));
-        CHECK_FALSE(clipboard::copy(Text(1'000'000, U'a')));  // nobody reads the pipe
+        CHECK_FALSE(clipboard::copy(PackedText(U"a")));
+        CHECK_FALSE(clipboard::copy(PackedText(Text(1'000'000, U'a'))));  // nobody reads the pipe
         CHECK_FALSE(clipboard::paste().has_value());
     }
     const FakeClipboard fake("exec /bin/sleep 20\n");
     const auto start = std::chrono::steady_clock::now();
-    CHECK_FALSE(clipboard::copy(U"a"));
+    CHECK_FALSE(clipboard::copy(PackedText(U"a")));
     CHECK_FALSE(clipboard::paste().has_value());
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(6));
 }
@@ -78,16 +78,16 @@ TEST_CASE("a clipboard that fails or hangs does not stop the editor") {
 TEST_CASE("without a clipboard") {
     const FakeClipboard fake(kStore);
     ::unsetenv("DISPLAY");
-    CHECK_FALSE(clipboard::copy(U"a"));
+    CHECK_FALSE(clipboard::copy(PackedText(U"a")));
     CHECK_FALSE(clipboard::paste().has_value());
 }
 #endif
 
 #if defined(_WIN32)
 TEST_CASE("the clipboard of Windows") {
-    if (clipboard::copy(U"проба")) {  // a service has no clipboard
+    if (clipboard::copy(PackedText(U"проба"))) {  // a service has no clipboard
         const Text text = U"Привет\nмир 日本 \U0001F600\n";
-        CHECK(clipboard::copy(text));
+        CHECK(clipboard::copy(PackedText(text)));
         CHECK(clipboard::paste() == text);
     }
 }

@@ -9,8 +9,6 @@
 namespace ded {
 namespace {
 
-using Lines = std::vector<Text>;
-
 constexpr Index kSmall = 4'000'000;  // lines by lines that may be compared exactly
 constexpr Index kPairing = 2500;     // the same for finding similar lines in a changed part
 constexpr Index kPairingCharacters = 1'000'000;
@@ -21,14 +19,14 @@ struct Part {
     Index height() const { return b1 - b0; }
 };
 
-const Text& at(const Lines& lines, Index i) {
-    return lines[static_cast<size_t>(i)];
+const PackedText& at(const Lines& lines, Index i) {
+    return lines.packed[static_cast<size_t>(i)];
 }
 
 // Pairs of lines that occur exactly once on both sides: the longest chain that keeps the order.
 std::vector<std::pair<Index, Index>> anchors(const Lines& a, const Lines& b, const Part& part) {
     const auto once = [](const Lines& lines, Index from, Index to) {
-        std::unordered_map<TextView, Index> seen;
+        std::unordered_map<PackedText, Index> seen;
         for (Index i = from; i < to; ++i) {
             const auto [found, is_new] = seen.try_emplace(at(lines, i), i);
             if (!is_new) {
@@ -78,7 +76,7 @@ std::vector<EqualRun> equal_runs(const Lines& a, const Lines& b) {
         std::optional<EqualRun> found;
     };
     std::vector<EqualRun> out;
-    std::vector<Work> todo{{{0, std::ssize(a), 0, std::ssize(b)}, {}}};
+    std::vector<Work> todo{{{0, static_cast<Index>(a.size()), 0, static_cast<Index>(b.size())}, {}}};
     while (!todo.empty()) {
         const Work work = todo.back();
         todo.pop_back();
@@ -112,10 +110,11 @@ std::vector<EqualRun> equal_runs(const Lines& a, const Lines& b) {
         }
         if (cuts.empty()) {
             const auto piece = [](const Lines& lines, Index from, Index to) {
-                return std::span(lines).subspan(static_cast<size_t>(from), static_cast<size_t>(to - from));
+                return std::span(lines.packed)
+                    .subspan(static_cast<size_t>(from), static_cast<size_t>(to - from));
             };
-            const SequenceMatcher<Text> matcher(piece(a, part.a0, part.a1), piece(b, part.b0, part.b1),
-                                                !exact);
+            const SequenceMatcher<PackedText> matcher(piece(a, part.a0, part.a1), piece(b, part.b0, part.b1),
+                                                      !exact);
             for (const EqualRun& run : matcher.runs()) {
                 out.push_back({part.a0 + run.a, part.b0 + run.b, run.size});
             }
@@ -191,8 +190,9 @@ void pair_lines(const Lines& a, const Lines& b, const Part& part, std::vector<Co
         }
     };
     const auto length = [](const Lines& lines, Index from, Index to) {
-        return std::accumulate(lines.begin() + from, lines.begin() + to, Index{0},
-                               [](Index sum, const Text& line) { return sum + std::ssize(line); });
+        return std::accumulate(
+            lines.packed.begin() + from, lines.packed.begin() + to, Index{0},
+            [](Index sum, const PackedText& line) { return sum + static_cast<Index>(line.size()); });
     };
     if (n == 0 || m == 0) {
         left(0);
@@ -215,7 +215,7 @@ void pair_lines(const Lines& a, const Lines& b, const Part& part, std::vector<Co
     std::vector<double> best = similar;
     for (Index i = n - 1; i >= 0; --i) {
         for (Index j = m - 1; j >= 0; --j) {
-            const double here = similarity(at(a, part.a0 + i), at(b, part.b0 + j));
+            const double here = similarity(a[part.a0 + i], b[part.b0 + j]);
             similar[cell(i, j)] = here;
             best[cell(i, j)] = std::max({best[cell(i + 1, j)], best[cell(i, j + 1)],
                                          here > 0 ? here + best[cell(i + 1, j + 1)] : 0.0});
@@ -257,7 +257,7 @@ std::vector<Text> tokens_of(const Text& line) {
 Comparison compare_texts(const Lines& left, const Lines& right) {
     Comparison out;
     std::vector<EqualRun> runs = equal_runs(left, right);
-    runs.push_back({std::ssize(left), std::ssize(right), 0});
+    runs.push_back({static_cast<Index>(left.size()), static_cast<Index>(right.size()), 0});
     Index i = 0;
     Index j = 0;
     for (const EqualRun& run : runs) {

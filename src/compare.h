@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "packed_text.h"
 #include "ui.h"
 
 namespace ded {
@@ -19,7 +20,7 @@ struct Comparison {
     std::vector<ComparedRow> rows;
     std::vector<Index> starts;  // the rows where the differences begin
 };
-Comparison compare_texts(const std::vector<Text>& left, const std::vector<Text>& right);
+Comparison compare_texts(const Lines& left, const Lines& right);
 
 // What has changed inside two similar lines.
 struct ChangedParts {
@@ -29,7 +30,7 @@ ChangedParts compare_lines(const Text& left, const Text& right);
 
 struct ComparedText {
     Text name;
-    const std::vector<Text>& lines;
+    const Lines& lines;
 };
 struct PlaceToEdit {
     int side;  // 0: left

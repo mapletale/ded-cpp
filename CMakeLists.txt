@@ -100,6 +100,7 @@ add_library(
   src/line_edit.cpp
   src/line_view.cpp
   src/outline.cpp
+  src/packed_text.cpp
   src/page_layout.cpp
   src/paths.cpp
   src/pattern.cpp

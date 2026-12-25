@@ -32,9 +32,12 @@ std::vector<Command> commands(bool writes) {
 
 }  // namespace
 
-bool copy(TextView text) {
-    const Bytes data = unicode::to_utf8(text);
+bool copy(const PackedText& text) {
     const auto all = commands(false);
+    if (all.empty()) {
+        return false;
+    }
+    const Bytes data = text.to_utf8();
     return std::any_of(all.begin(), all.end(), [&](const Command& command) {
         const auto result = process::run(command, {.input = data});
         return result && result->exit_code == 0;

@@ -69,8 +69,8 @@ Text from_wide(std::wstring_view wide) {
 
 }  // namespace
 
-bool copy(TextView text) {
-    const std::wstring wide = to_wide(text);
+bool copy(const PackedText& text) {
+    const std::wstring wide = to_wide(text.text());
     const size_t size = (wide.size() + 1) * sizeof(wchar_t);
     HGLOBAL memory = ::GlobalAlloc(GMEM_MOVEABLE, size);
     if (memory == nullptr) {

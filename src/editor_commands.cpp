@@ -86,10 +86,11 @@ void Editor::cmd_redo() {
 }
 
 // The current line, or the whole section if it is a folded heading.
-Text Editor::unit_text(Document& d) {
+PackedText Editor::unit_text(Document& d) {
     const Index row = d.cursor().row;
     const Index last = d.unit_end(row);
-    clip_lines_ = d.buffer.get_text({row, 0}, {last, d.buffer.length(last)}) + U"\n";
+    clip_lines_ = PackedText::join(
+        {d.buffer.packed_text({row, 0}, {last, d.buffer.length(last)}).part(0), PackedText(U"\n").part(0)});
     clip_part_.reset();
     return *clip_lines_;
 }
@@ -98,22 +99,23 @@ Text Editor::unit_text(Document& d) {
 void Editor::note_part(const Document& d) {
     clip_part_.reset();
     if (d.selection_range().first.col != 0) {
-        clip_part_ = d.selection_text();
+        clip_part_ = d.packed_selection();
     }
 }
 
-void Editor::set_clipboard(const Text& text, bool column) {
-    clip_ = {text, column};
-    if (!clipboard::copy(text)) {
-        terminal_.write(clipboard::terminal_sequence(text, std::getenv("TMUX") != nullptr));
+void Editor::set_clipboard(const Clip& clip) {
+    clip_ = clip;
+    if (!clipboard::copy(*clip.text)) {
+        terminal_.write(clipboard::terminal_sequence(*clip.text, std::getenv("TMUX") != nullptr));
     }
-    push_ring(text, column);
+    push_ring(clip);
 }
 
-void Editor::push_ring(const Text& text, bool column) {
-    if (!text.empty()) {
-        const Clip clip{text, column};
-        std::erase(ring_, clip);
+void Editor::push_ring(const Clip& clip) {
+    if (!clip.text->empty()) {
+        std::erase_if(ring_, [&](const Clip& other) {
+            return other.column == clip.column && *other.text == *clip.text;
+        });
         ring_.insert(ring_.begin(), clip);
         ring_.resize(std::min(ring_.size(), kRingSize));
     }
@@ -122,12 +124,13 @@ void Editor::push_ring(const Text& text, bool column) {
 void Editor::cmd_copy() {
     Document& d = doc();
     const bool selected = d.has_selection();
-    const Text text = selected ? d.selection_text() : unit_text(d);
+    PackedText text = selected ? d.packed_selection() : unit_text(d);
+    const size_t size = text.size();
     if (selected) {
         note_part(d);
     }
-    set_clipboard(text, selected && d.is_column_selection());
-    message(say("Copied: %d chars", text.size()));
+    set_clipboard(std::move(text), selected && d.is_column_selection());
+    message(say("Copied: %d chars", size));
 }
 
 void Editor::cmd_cut() {
@@ -138,24 +141,25 @@ void Editor::cmd_cut() {
         return;
     }
     note_part(d);
-    set_clipboard(d.selection_text(), d.is_column_selection());
+    set_clipboard(d.packed_selection(), d.is_column_selection());
     d.erase_selection(false);
 }
 
 void Editor::cmd_paste() {
     Document& d = doc();
     Clip clip = clip_;
-    if (const auto outside = clipboard::paste(); outside && !outside->empty() && *outside != clip.text) {
-        clip = {*outside, false};
+    if (const auto outside = clipboard::paste();
+        outside && !outside->empty() && PackedText(*outside) != *clip.text) {
+        clip = {std::make_shared<const PackedText>(*outside), false};
     }
-    const Text& text = clip.text;
+    const Text text = clip.text->text();
     if (text.empty()) {
         message(say("Clipboard is empty"));
         return;
     }
     const bool one_line = std::count(text.begin(), text.end(), U'\n') == 1;
     if (!clip.column && text.ends_with(U'\n') && !d.has_selection() &&
-        (text == clip_lines_ || (one_line && text != clip_part_))) {
+        (*clip.text == clip_lines_ || (one_line && *clip.text != clip_part_))) {
         d.insert_lines(text);  // whole lines go above the current one, as in classic editors
         return;
     }
@@ -171,8 +175,8 @@ void Editor::cmd_paste() {
 }
 
 void Editor::cmd_paste_ring() {
-    if (const auto outside = clipboard::paste(); outside && *outside != clip_.text) {
-        push_ring(*outside, false);
+    if (const auto outside = clipboard::paste(); outside && PackedText(*outside) != *clip_.text) {
+        push_ring({std::make_shared<const PackedText>(*outside), false});
     }
     if (ring_.empty()) {
         message(say("Clipboard is empty"));
@@ -182,7 +186,8 @@ void Editor::cmd_paste_ring() {
     list.hint = say("Enter - paste");
     list.filter = true;
     for (const Clip& clip : ring_) {
-        Text line = clip.text;
+        Text line;
+        clip.text->append_to(line, 0, 1000);  // only the start of it is shown
         std::replace(line.begin(), line.end(), U'\t', U' ');
         std::replace(line.begin(), line.end(), U'\n', U'¶');
         if (line.size() > 70) {
@@ -192,7 +197,7 @@ void Editor::cmd_paste_ring() {
     }
     if (const auto i = ui_.choose(list)) {
         const Clip clip = ring_[static_cast<size_t>(*i)];
-        set_clipboard(clip.text, clip.column);
+        set_clipboard(clip);
         cmd_paste();
     }
 }
@@ -328,7 +333,7 @@ void Editor::cmd_trash() {
     list.hint = say("Enter - put back at the cursor");
     list.filter = true;
     for (const Trash::Item& item : items) {
-        const Text& text = item.text;
+        const Text text = item.text.text();
         const auto start =
             std::find_if(text.begin(), text.end(), [](char32_t ch) { return !unicode::is_space(ch); });
         Text line(start, std::find(start, text.end(), U'\n'));
@@ -352,12 +357,12 @@ void Editor::cmd_trash() {
     d.buffer.close_group();
     if (item.kind == Trash::Kind::lines) {
         const Index row = d.cursor().row;
-        d.insert_lines(item.text + U"\n");
+        d.insert_lines(item.text.text() + U"\n");
         d.set_cursor({row, 0});
     } else if (item.kind == Trash::Kind::column) {
-        d.paste_column(item.text);
+        d.paste_column(item.text.text());
     } else {
-        d.insert_text(item.text);
+        d.insert_text(item.text.text());
     }
     d.buffer.close_group();
     message(say("Put back. Ctrl+Z removes it again"));
@@ -413,7 +418,7 @@ std::vector<Text> Editor::completions(const Text& prefix) {
         return found.size() >= kEnough;
     };
     const auto [row, col] = d.cursor();
-    const TextView here = d.line();
+    const Text here = d.line();
     std::vector<Text> before = words_in(here.substr(0, static_cast<size_t>(col) - prefix.size()));
     std::reverse(before.begin(), before.end());
     add(before);

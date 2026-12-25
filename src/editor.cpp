@@ -491,7 +491,7 @@ void Editor::move_by_screen_rows(Index rows) {
     } else {
         const auto starts = wrap_points(p, d.cursor().row);
         const auto part = static_cast<size_t>(part_of(starts, d.cursor().col));
-        column = d.cursor_x() - textutil::col_to_x(d.line(), starts[part], tab);
+        column = d.cursor_x() - textutil::col_to_x(*d.buffer.shared_line(d.cursor().row), starts[part], tab);
     }
     const int step = rows > 0 ? 1 : -1;
     for (Index i = 0; i < std::abs(rows); ++i) {
@@ -502,13 +502,14 @@ void Editor::move_by_screen_rows(Index rows) {
         if (part < 0 || part >= std::ssize(starts)) {
             to_row = step < 0 ? d.previous_row(row) : d.next_row(row);
             if (to_row < 0) {
-                d.set_cursor({row, step < 0 ? 0 : std::ssize(d.line())});
+                d.set_cursor({row, step < 0 ? 0 : d.buffer.length(d.cursor().row)});
                 break;
             }
             starts = wrap_points(p, to_row);
             part = step < 0 ? std::ssize(starts) - 1 : 0;
         }
-        const Text& line = d.buffer.line(to_row);
+        const auto unpacked = d.buffer.shared_line(to_row);
+        const Text& line = *unpacked;
         const bool last = part + 1 == std::ssize(starts);
         const Index begin = starts[static_cast<size_t>(part)];
         const Index end = last ? std::ssize(line) : starts[static_cast<size_t>(part) + 1];
@@ -545,7 +546,9 @@ void Editor::move(const std::string& base, bool ctrl, bool alt, bool shift) {
             return;
         }
         if (base == "Home" || base == "End") {
-            d.set_virtual_x(base == "Home" ? 0 : textutil::display_width(d.line(), settings_->tab_width));
+            d.set_virtual_x(base == "Home" ? 0
+                                           : textutil::display_width(*d.buffer.shared_line(d.cursor().row),
+                                                                     settings_->tab_width));
             return;
         }
     }

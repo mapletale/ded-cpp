@@ -2,8 +2,6 @@
 
 #include <cstdint>
 
-#include "unicode.h"
-
 namespace ded::clipboard {
 namespace {
 
@@ -26,8 +24,11 @@ Bytes base64(ByteView data) {
 
 }  // namespace
 
-Bytes terminal_sequence(TextView text, bool inside_tmux) {
-    const Bytes data = unicode::to_utf8(text);
+Bytes terminal_sequence(const PackedText& text, bool inside_tmux) {
+    if (text.size() >= kLongest) {
+        return {};
+    }
+    const Bytes data = text.to_utf8();
     if (data.size() >= kLongest) {
         return {};
     }

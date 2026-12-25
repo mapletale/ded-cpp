@@ -45,7 +45,7 @@ class Document {
     void set_cursor(Position to);  // the nearest existing place
     Index cursor_x() const;        // column on the screen
     Index virtual_x() const;       // in a column block it may be past the end of the line
-    const Text& line() const { return buffer.line(cursor_.row); }
+    Text line() const { return buffer.line(cursor_.row); }
 
     void move_left();
     void move_right();
@@ -78,7 +78,8 @@ class Document {
         Index top, bottom, left, right;  // lines and columns of the screen
     };
     Rectangle rectangle() const;
-    Text selection_text() const;
+    Text selection_text() const { return packed_selection().text(); }
+    PackedText packed_selection() const;
     struct Size {
         Index lines, characters;
     };
@@ -179,7 +180,7 @@ class Document {
     bool remove_selection(bool to_trash = true);
     void remove_shown(Position from, Position to);
     void remove_rows(const std::vector<Index>& rows);
-    void to_trash(Text text, Trash::Kind kind, Index row) const;
+    void to_trash(PackedText text, Trash::Kind kind, Index row) const;
     bool is_hidden_beside(int direction);
     void wrap_while_typing();
     void shift_columns(Index row, Index delta);

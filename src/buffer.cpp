@@ -44,12 +44,31 @@ Index line_ends(TextView text) {
 
 }  // namespace
 
+Position end_of(Position start, const PackedText& text) {
+    const auto lines = static_cast<Index>(text.count(U'\n'));
+    if (lines == 0) {
+        return {start.row, start.col + static_cast<Index>(text.size())};
+    }
+    size_t last = text.size();
+    while (text[last - 1] != U'\n') {
+        --last;
+    }
+    return {start.row + lines, static_cast<Index>(text.size() - last)};
+}
+
 Position end_of(Position start, TextView text) {
     const Index lines = line_ends(text);
     if (lines == 0) {
         return {start.row, start.col + std::ssize(text)};
     }
     return {start.row + lines, std::ssize(text) - static_cast<Index>(text.rfind(U'\n')) - 1};
+}
+
+std::shared_ptr<const Text> Buffer::shared_line(Index row) const {
+    if (!unpacked_ || unpacked_->row != row) {
+        unpacked_ = Unpacked{row, std::make_shared<const Text>(line(row))};
+    }
+    return unpacked_->text;
 }
 
 // ---------------------------------------------------------------- undo
@@ -157,12 +176,15 @@ std::optional<Position> Buffer::redo() {
 }
 
 // ---------------------------------------------------------------- edits
-Position Buffer::apply_insert(Position at, TextView text) {
-    Text& line = lines_[at.row];
+Position Buffer::apply_insert(Position at, const PackedText& text) {
+    unpacked_.reset();
+    std::vector<PackedText>& lines = lines_.packed;
+    PackedText& line = lines[static_cast<size_t>(at.row)];
+    const auto col = static_cast<size_t>(at.col);
     const Position end = end_of(at, text);
     const Index added = end.row - at.row;
     if (added == 0) {
-        line.insert(static_cast<size_t>(at.col), text);
+        line = PackedText::join({line.part(0, col), text.part(0), line.part(col)});
         return end;
     }
     const bool before = at.col == 0 && !line.empty();
@@ -178,19 +200,22 @@ Position Buffer::apply_insert(Position at, TextView text) {
             spot.row += added;
         }
     }
-    std::vector<Text> fresh = textutil::split_lines(text);
-    fresh.back() += TextView(line).substr(static_cast<size_t>(at.col));
-    line.resize(static_cast<size_t>(at.col));
-    line += fresh.front();
-    lines_.insert(lines_.begin() + at.row + 1, std::make_move_iterator(fresh.begin() + 1),
-                  std::make_move_iterator(fresh.end()));
+    std::vector<PackedText> fresh = text.split_lines();
+    fresh.back() = PackedText::join({fresh.back().part(0), line.part(col)});
+    line = PackedText::join({line.part(0, col), fresh.front().part(0)});
+    lines.insert(lines.begin() + at.row + 1, std::make_move_iterator(fresh.begin() + 1),
+                 std::make_move_iterator(fresh.end()));
     return end;
 }
 
 void Buffer::apply_erase(Position a, Position b) {
-    Text& line = lines_[a.row];
+    unpacked_.reset();
+    std::vector<PackedText>& lines = lines_.packed;
+    PackedText& line = lines[static_cast<size_t>(a.row)];
+    const PackedText::Part head = line.part(0, static_cast<size_t>(a.col));
+    const PackedText::Part tail = lines[static_cast<size_t>(b.row)].part(static_cast<size_t>(b.col));
     if (a.row == b.row) {
-        line.erase(static_cast<size_t>(a.col), static_cast<size_t>(b.col - a.col));
+        line = PackedText::join({head, tail});
         return;
     }
     Keep keep = Keep::neither;
@@ -214,30 +239,27 @@ void Buffer::apply_erase(Position a, Position b) {
             spot = a;
         }
     }
-    line.resize(static_cast<size_t>(a.col));
-    line += TextView(lines_[b.row]).substr(static_cast<size_t>(b.col));
-    lines_.erase(lines_.begin() + a.row + 1, lines_.begin() + b.row + 1);
+    line = PackedText::join({head, tail});
+    lines.erase(lines.begin() + a.row + 1, lines.begin() + b.row + 1);
 }
 
 Position Buffer::insert(Position at, TextView text) {
     if (text.empty()) {
         return at;
     }
-    record({true, at, Text(text)});
-    return apply_insert(at, text);
+    record({.inserted = true, .at = at, .text = PackedText(text)});
+    return apply_insert(at, undo_.back().edits.back().text);
 }
 
-Text Buffer::erase(Position a, Position b) {
+void Buffer::erase(Position a, Position b) {
     if (b < a) {
         std::swap(a, b);
     }
     if (a == b) {
-        return {};
+        return;
     }
-    Text text = get_text(a, b);
-    record({false, a, text});
+    record({.inserted = false, .at = a, .text = packed_text(a, b)});
     apply_erase(a, b);
-    return text;
 }
 
 Position Buffer::replace(Position a, Position b, TextView text) {
@@ -259,7 +281,10 @@ void Buffer::replace_lines(std::vector<Change> changes) {
     if (moving > kManyChanges) {
         std::vector<Block> blocks;
         for (Change& change : changes) {
-            blocks.push_back({change.first, old_text(change), std::move(change.text)});
+            blocks.push_back({change.first,
+                              packed_text({change.first, 0}, {change.last, length(change.last)}),
+                              PackedText(change.text)});
+            change.text = {};
         }
         record({.inserted = true, .at = {}, .text = {}, .blocks = std::move(blocks)});
         apply_blocks(undo_.back().edits.back().blocks, false);
@@ -273,14 +298,15 @@ void Buffer::replace_lines(std::vector<Change> changes) {
 
 // The same as apply_erase() and apply_insert() for every block, but the text is built anew only once.
 void Buffer::apply_blocks(const std::vector<Block>& blocks, bool undo) {
+    unpacked_.reset();
     // All the memory is taken before the first line is moved: without it the old text stays
-    std::vector<std::vector<Text>> added;
+    std::vector<std::vector<PackedText>> added;
     size_t count = lines_.size();
     for (const Block& block : blocks) {
-        added.push_back(textutil::split_lines(undo ? block.before : block.after));
+        added.push_back((undo ? block.before : block.after).split_lines());
         count += added.back().size();
     }
-    std::vector<Text> fresh;
+    std::vector<PackedText> fresh;
     fresh.reserve(count);
     Marks moved;
     moved.reserve(marks.size());
@@ -289,7 +315,7 @@ void Buffer::apply_blocks(const std::vector<Block>& blocks, bool undo) {
     Index shift = 0;  // of the lines below, from the old text to the new one
     const auto keep_until = [&](Index end) {
         for (; row < end; ++row) {
-            fresh.push_back(std::move(lines_[row]));
+            fresh.push_back(std::move(lines_.packed[static_cast<size_t>(row)]));
         }
         for (; mark != marks.end() && *mark < end; ++mark) {
             moved.push_back(*mark + shift);
@@ -303,12 +329,12 @@ void Buffer::apply_blocks(const std::vector<Block>& blocks, bool undo) {
     moves.reserve(blocks.size());
     for (size_t i = 0; i < blocks.size(); ++i) {
         const Block& block = blocks[i];
-        const Text& from = undo ? block.after : block.before;
+        const PackedText& from = undo ? block.after : block.before;
         const Index first = block.first - (undo ? shift : 0);
-        const Index last = first + line_ends(from);
-        const Keep keep = from.ends_with(U'\n')     ? Keep::last
-                          : from.starts_with(U'\n') ? Keep::first
-                                                    : Keep::neither;
+        const Index last = first + static_cast<Index>(from.count(U'\n'));
+        const Keep keep = !from.empty() && from[from.size() - 1] == U'\n' ? Keep::last
+                          : !from.empty() && from[0] == U'\n'             ? Keep::first
+                                                                          : Keep::neither;
         moves.push_back({first, last, std::ssize(added[i]) - 1, keep});
         keep_until(first);
         std::move(added[i].begin(), added[i].end(), std::back_inserter(fresh));
@@ -320,7 +346,7 @@ void Buffer::apply_blocks(const std::vector<Block>& blocks, bool undo) {
         shift += moves.back().lines - (last - first);
     }
     keep_until(size());
-    lines_ = std::move(fresh);
+    lines_.packed = std::move(fresh);
     marks = std::move(moved);
     for (auto move = moves.rbegin(); move != moves.rend(); ++move) {  // from the bottom
         const auto [first, last, lines, keep] = *move;
@@ -340,28 +366,31 @@ void Buffer::apply_blocks(const std::vector<Block>& blocks, bool undo) {
     }
 }
 
-Text Buffer::get_text(Position a, Position b) const {
+PackedText Buffer::packed_text(Position a, Position b) const {
     if (b < a) {
         std::swap(a, b);
     }
-    const TextView first = lines_[a.row];
+    const auto line = [&](Index row) -> const PackedText& { return packed()[static_cast<size_t>(row)]; };
+    const auto first = static_cast<size_t>(a.col);
+    const auto last = static_cast<size_t>(b.col);
     if (a.row == b.row) {
-        return Text(first.substr(static_cast<size_t>(a.col), static_cast<size_t>(b.col - a.col)));
+        return PackedText::join({line(a.row).part(first, last - first)});
     }
-    Text out(first.substr(static_cast<size_t>(a.col)));
-    for (Index row = a.row + 1; row < b.row; ++row) {
-        out += U'\n';
-        out += lines_[row];
-    }
-    out += U'\n';
-    out += TextView(lines_[b.row]).substr(0, static_cast<size_t>(b.col));
-    return out;
+    static const PackedText kLineEnd(U"\n");
+    return PackedText::join_all([&](const PackedText::Take& take) {
+        take(line(a.row).part(first));
+        for (Index row = a.row + 1; row <= b.row; ++row) {
+            take(kLineEnd.part(0));
+            take(line(row).part(0, row == b.row ? last : Text::npos));
+        }
+    });
 }
 
-void Buffer::reset(std::vector<Text> lines) {
+void Buffer::reset(Lines lines) {
+    unpacked_.reset();
     lines_ = std::move(lines);
     if (lines_.empty()) {
-        lines_.emplace_back();
+        lines_.packed.emplace_back();
     }
     marks.clear();
     spots.clear();

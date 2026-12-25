@@ -14,6 +14,7 @@
 #include "crypt.h"
 #include "file_store.h"
 #include "line_view.h"
+#include "packed_text.h"
 #include "text_format.h"
 #include "textutil.h"
 
@@ -28,14 +29,21 @@ using Marks = std::vector<Index>;
 class Buffer {
   public:
     // ------------------------------------------------------------ the text
-    const std::vector<Text>& lines() const { return lines_; }
-    const Text& line(Index row) const { return lines_[row]; }
-    Index size() const { return std::ssize(lines_); }
-    Index length(Index row) const { return std::ssize(lines_[row]); }
-    Text text() const { return textutil::join(lines_, U"\n"); }
-    Text get_text(Position a, Position b) const;
+    // Lines are unpacked when they are taken: keep the text, not a view into it.
+    const Lines& lines() const { return lines_; }
+    Text line(Index row) const { return lines_[row]; }
+    // The same without unpacking a very long line again for every use of it on the way of one key.
+    std::shared_ptr<const Text> shared_line(Index row) const;
+    char32_t at(Position place) const {
+        return packed()[static_cast<size_t>(place.row)][static_cast<size_t>(place.col)];
+    }
+    Index size() const { return static_cast<Index>(lines_.size()); }
+    Index length(Index row) const { return static_cast<Index>(packed()[static_cast<size_t>(row)].size()); }
+    Text text() const { return get_text({0, 0}, {size() - 1, length(size() - 1)}); }
+    Text get_text(Position a, Position b) const { return packed_text(a, b).text(); }
+    PackedText packed_text(Position a, Position b) const;
     // Replace the whole content, without undo history.
-    void reset(std::vector<Text> lines);
+    void reset(Lines lines);
 
     // ------------------------------------------------------------ edits
     // Between begin() and end() all edits are one step of undo. begin() may continue the last step.
@@ -44,7 +52,7 @@ class Buffer {
     void close_group();
 
     Position insert(Position at, TextView text);  // returns the place after the text
-    Text erase(Position a, Position b);           // returns the deleted text
+    void erase(Position a, Position b);
     Position replace(Position a, Position b, TextView text);
     // Lines first..last become the text.
     struct Change {
@@ -116,12 +124,12 @@ class Buffer {
   private:
     struct Block {  // of lines
         Index first;
-        Text before, after;
+        PackedText before, after;
     };
     struct Edit {
         bool inserted;
         Position at;
-        Text text;
+        PackedText text;
         std::vector<Block> blocks = {};  // many changes at once instead of the three above
     };
     struct Group {
@@ -137,12 +145,18 @@ class Buffer {
     };
 
     void record(Edit edit);
-    Position apply_insert(Position at, TextView text);
+    const std::vector<PackedText>& packed() const { return lines_.packed; }
+    Position apply_insert(Position at, const PackedText& text);
     void apply_erase(Position a, Position b);
     void apply_blocks(const std::vector<Block>& blocks, bool undo);
 
     static constexpr uint64_t kNever = static_cast<uint64_t>(-1);
-    std::vector<Text> lines_{Text()};
+    Lines lines_{std::vector<Text>{Text()}};
+    struct Unpacked {
+        Index row;
+        std::shared_ptr<const Text> text;
+    };
+    mutable std::optional<Unpacked> unpacked_;  // the line that was asked last; any change drops it
     std::deque<Group> undo_;
     std::vector<Group> redo_;
     bool open_ = false;  // edits go into the last group

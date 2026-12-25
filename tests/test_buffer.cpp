@@ -134,7 +134,7 @@ TEST_CASE("the first encryption leaves no copy of the open text") {
 
 TEST_CASE("bookmarks follow edits") {
     Buffer buffer;
-    buffer.reset({U"a", U"b", U"c", U"d"});
+    buffer.reset(std::vector<Text>{U"a", U"b", U"c", U"d"});
     buffer.marks = {1, 3};
     buffer.insert({0, 0}, U"x\ny\n");
     CHECK(buffer.marks == Marks{3, 5});

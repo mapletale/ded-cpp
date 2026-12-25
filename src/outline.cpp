@@ -69,11 +69,11 @@ Index prose_level(TextView line, bool alone) {
     return is_shouted(text) ? 2 : 0;
 }
 
-std::vector<Heading> headings(const std::vector<Text>& lines, Style style) {
+std::vector<Heading> headings(const Lines& lines, Style style) {
     std::vector<Heading> out;
     char32_t fence = 0;  // the character of the fence around a block of code
     bool blank = true;   // headings of a plain text stand after an empty line
-    for (Index row = 0; row < std::ssize(lines); ++row) {
+    for (Index row = 0; row < static_cast<Index>(lines.size()); ++row) {
         const Text& line = lines[row];
         if (textutil::is_blank(line)) {
             blank = true;
@@ -93,7 +93,8 @@ std::vector<Heading> headings(const std::vector<Text>& lines, Style style) {
             }
         }
         if (style == Style::prose && blank && fence == 0 && line.size() < 200) {
-            const bool alone = row + 1 < std::ssize(lines) && textutil::is_blank(lines[row + 1]);
+            const bool alone =
+                row + 1 < static_cast<Index>(lines.size()) && textutil::is_blank(lines[row + 1]);
             if (const Index level = prose_level(line, alone); level != 0) {
                 out.push_back({row, level});
             }
@@ -136,7 +137,7 @@ Index indent_of(TextView line, int tab_width) {
     return -1;
 }
 
-std::vector<Section> by_indent(const std::vector<Text>& lines, int tab_width) {
+std::vector<Section> by_indent(const Lines& lines, int tab_width) {
     std::vector<Section> out;
     std::vector<Heading> open;
     Index last = -1;  // the last line that is not empty
@@ -145,7 +146,7 @@ std::vector<Section> by_indent(const std::vector<Text>& lines, int tab_width) {
             out.push_back({head.row, last});
         }
     };
-    for (Index row = 0; row < std::ssize(lines); ++row) {
+    for (Index row = 0; row < static_cast<Index>(lines.size()); ++row) {
         const Index indent = indent_of(lines[row], tab_width);
         if (indent < 0) {
             continue;
@@ -161,10 +162,9 @@ std::vector<Section> by_indent(const std::vector<Text>& lines, int tab_width) {
     return out;
 }
 
-std::optional<Section> indented_section(const std::vector<Text>& lines, Index row, Index indent,
-                                        int tab_width) {
+std::optional<Section> indented_section(const Lines& lines, Index row, Index indent, int tab_width) {
     Index last = row;
-    for (Index i = row + 1; i < std::ssize(lines); ++i) {
+    for (Index i = row + 1; i < static_cast<Index>(lines.size()); ++i) {
         const Index other = indent_of(lines[i], tab_width);
         if (other < 0) {
             continue;
@@ -179,19 +179,20 @@ std::optional<Section> indented_section(const std::vector<Text>& lines, Index ro
 
 }  // namespace
 
-std::vector<Section> sections(const std::vector<Text>& lines, Style style, int tab_width) {
+std::vector<Section> sections(const Lines& lines, Style style, int tab_width) {
     const auto heads = style == Style::code ? std::vector<Heading>() : headings(lines, style);
-    auto out = heads.empty() ? by_indent(lines, tab_width) : by_headings(heads, std::ssize(lines));
+    auto out =
+        heads.empty() ? by_indent(lines, tab_width) : by_headings(heads, static_cast<Index>(lines.size()));
     std::sort(out.begin(), out.end());
     return out;
 }
 
-std::optional<Section> section_at(const std::vector<Text>& lines, Index row, Style style, int tab_width) {
+std::optional<Section> section_at(const Lines& lines, Index row, Style style, int tab_width) {
     if (style != Style::code) {
         const auto heads = headings(lines, style);
         if (!heads.empty()) {
             std::optional<Section> best;
-            for (const Section& section : by_headings(heads, std::ssize(lines))) {
+            for (const Section& section : by_headings(heads, static_cast<Index>(lines.size()))) {
                 if (section.heading <= row && row <= section.last &&
                     (!best || section.heading > best->heading)) {
                     best = section;
