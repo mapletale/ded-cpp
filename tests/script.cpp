@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "autocorrect.h"
+#include "books.h"
 #include "calc.h"
 #include "cells.h"
 #include "compare.h"
@@ -255,6 +256,28 @@ Json compared(const std::vector<Text>& left, const std::vector<Text>& right) {
 }
 
 // For every word: is it correct?
+// [title, author, [[chapter, [[kind, text]...]]...]], or an error message
+Json read_book(const Text& name, const Json& bytes) {
+    Bytes data;
+    for (const Json& byte : bytes) {
+        data += static_cast<char>(byte.get<int>());
+    }
+    try {
+        const books::Book book = books::read(paths::from_text(name), data);
+        Json chapters = Json::array();
+        for (const books::Chapter& chapter : book.chapters) {
+            Json blocks = Json::array();
+            for (const books::Block& block : chapter.blocks) {
+                blocks.push_back({static_cast<int>(block.kind), json_of(block.text)});
+            }
+            chapters.push_back({json_of(chapter.title), blocks});
+        }
+        return {json_of(book.title), json_of(book.author), chapters};
+    } catch (const books::Error& error) {
+        return error.what();
+    }
+}
+
 Json spelled(const Json& words, const std::string& language) {
     Speller speller({language}, "");
     speller.wait();
@@ -425,6 +448,8 @@ Bytes run_functions(ByteView json) {
             out.push_back(offset ? Json(*offset) : Json());
         } else if (name == "spelling_words") {
             out.push_back(json_of(spell::words_of(text_of(a.at(0)))));
+        } else if (name == "book") {
+            out.push_back(read_book(text_of(a.at(0)), a.at(1)));
         } else if (name == "spell") {
             out.push_back(spelled(a.at(0), a.at(1)));
         } else {

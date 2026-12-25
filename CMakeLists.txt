@@ -55,6 +55,11 @@ add_library(
   ded_core STATIC
   src/autocorrect.cpp
   src/big_integer.cpp
+  src/book_fb2.cpp
+  src/book_office.cpp
+  src/book_text.cpp
+  src/book_web.cpp
+  src/books.cpp
   src/boxdraw.cpp
   src/buffer.cpp
   src/calc.cpp
@@ -81,6 +86,7 @@ add_library(
   src/gzip.cpp
   src/help.cpp
   src/hex_view.cpp
+  src/html_text.cpp
   src/i18n.cpp
   src/input.cpp
   src/journal.cpp
@@ -104,6 +110,8 @@ add_library(
   src/trash.cpp
   src/ui.cpp
   src/unicode.cpp
+  src/xml.cpp
+  src/zip.cpp
   "${embedded}"
   ${platform_sources})
 target_include_directories(ded_core PUBLIC src)
