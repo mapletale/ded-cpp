@@ -165,7 +165,8 @@ jobs:
       - run: |
           tar -xzf ded-*.tar.gz --strip-components=1
           echo text > plain.txt
-          docker run --rm -v "$PWD:/ded:ro" ${{ matrix.image }} sh -c '/ded/ded --version && ! /ded/ded --check /ded/plain.txt'
+          docker run --rm -v "$PWD:/ded:ro" ${{ matrix.image }} sh -c '/ded/ded --version && /ded/ded --check /ded/plain.txt' | tee said.txt
+          grep -q 'not encrypted' said.txt
 
   style:
     name: Code style
