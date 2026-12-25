@@ -37,6 +37,12 @@ class Session(Term):
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         os.execve(self.command[0], self.command + [str(a) for a in args], env)
 
+    def send(self, key):
+        if sys.platform == "darwin" and self.command == ORIGINAL:   # its curses asks for the old codes of the mouse
+            key = re.sub("\x1b\\[<(\\d+);(\\d+);(\\d+)([Mm])", lambda m: "\x1b[M" + "".join(
+                chr(32 + n) for n in (int(m[1]) if m[4] == "M" else 3, int(m[2]), int(m[3]))), key)
+        os.write(self.fd, key.encode("utf-8", "surrogateescape"))
+
     def feed_ready(self):
         got = False
         while select.select([self.fd], [], [], 0)[0]:
@@ -137,7 +143,7 @@ class Pair:
             self.log.append(key)
             time.sleep(max(0, self.changed + 0.35 - time.time()))
             for s in self.sessions:
-                os.write(s.fd, key.encode("utf-8", "surrogateescape"))
+                s.send(key)
             if key == ESC:
                 time.sleep(0.5 if os.environ.get("CI") else 0.1)    # or the next key will be Alt+key
             self.same(repr(key))
@@ -313,7 +319,7 @@ def test_reading_goes_on_from_the_same_place(pair):
 
 def test_reading_with_the_mouse(pair):
     p = pair({"book.fb2": BOOK}, "book.fb2", rows=30, cols=120, cfg={"mouse": True})
-    for key in ["[<0;110;9M[<0;110;9m", "[<65;50;9M", "[<65;50;9M", "[<64;50;9M", "[<0;60;9M[<0;60;9m", "[<0;3;9M[<0;3;9m"]:
+    for key in ["[<0;90;9M[<0;90;9m", "[<65;50;9M", "[<65;50;9M", "[<64;50;9M", "[<0;60;9M[<0;60;9m", "[<0;3;9M[<0;3;9m"]:
         p.keys(key)
 
 
