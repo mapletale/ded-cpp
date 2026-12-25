@@ -139,7 +139,7 @@ class Pair:
             for s in self.sessions:
                 os.write(s.fd, key.encode("utf-8", "surrogateescape"))
             if key == ESC:
-                time.sleep(0.1)         # or the next key will be Alt+key
+                time.sleep(0.5 if os.environ.get("CI") else 0.1)    # or the next key will be Alt+key
             self.same(repr(key))
         return self
 

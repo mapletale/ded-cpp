@@ -212,7 +212,10 @@ def test_the_shell_gets_its_terminal_back(term, tmp_path, key):
     assert (tmp_path / "before").read_text().strip()
     t.keys(key)
     t.wait()
-    assert (tmp_path / "after").read_text() == (tmp_path / "before").read_text()
+    before, after = ((tmp_path / name).read_text() for name in ("before", "after"))
+    if sys.platform == "darwin":    # the kernel sets PENDIN by itself: it will look at the unread input again
+        after = re.sub("lflag=([0-9a-f]+)", lambda m: "lflag=%x" % (int(m[1], 16) & ~0x20000000), after)
+    assert after == before
 
 
 def test_stopped_and_continued(term):
