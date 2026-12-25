@@ -465,7 +465,9 @@ void Editor::cmd_complete_word() {
     const bool again = previous_command_ == "complete_word" && completion_ &&
                        completion_->text == &current() && d.cursor() == completion_->end;
     if (!again) {
-        d.clear_selection();
+        if (d.has_selection()) {
+            d.clear_selection();
+        }
         const Text& line = d.line();
         const Position cursor = d.cursor();
         Index start = cursor.col;

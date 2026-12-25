@@ -70,7 +70,9 @@ class Session(Term):
             for x in range(clock.start(), self.cols):
                 rows[0][x] = ("",) + rows[0][x][1:]
         for row in rows:
-            line = "".join(c[0] or "\0" for c in row)
+            # Characters that do not exist yet: the original leaves their places empty
+            row[:] = [(" ",) + c[1:] if c[0] and unicodedata.category(c[0][0]) == "Cn" else c for c in row]
+            line = "".join(c[0][:1] or "\0" for c in row)
             for found in re.finditer(r"(?<=[/.])2(?!\w)", line):
                 row[found.start()] = ("1",) + row[found.start()][1:]
             for found in re.finditer(r"(?<=\.20\d\d )\d\d:\d\d", line):      # a minute has passed between the programs
@@ -423,8 +425,9 @@ WORDS = ["a", "o", "e", " ", "y", "n", "the", "Привет", "е\u0301", "(", "
 
 
 def menu_line(rnd):
+    """A random command, except for the suggestions of the spelling: they are of another library."""
     menu = rnd.choice(MENUS)
-    i = rnd.choice([i for i, command in enumerate(COMMANDS[menu]) if command not in DIFFERENT])
+    i = rnd.choice([i for i, command in enumerate(COMMANDS[menu]) if command not in DIFFERENT | {"spell_check"}])
     return F10 + RIGHT * MENUS.index(menu) + DOWN * i + ENTER
 
 
@@ -448,7 +451,7 @@ def test_random_keys(pair, seed):
     for name in ["line_numbers", "highlight_line", "show_margin", "ruler", "word_wrap", "show_whitespace", "expand_tabs",
                  "auto_indent", "auto_wrap", "backup"]:
         cfg[name] = rnd.random() < 0.5
-    size = rnd.choice([(24, 80), (12, 40), (30, 100), (8, 60)])
+    size = rnd.choice([(24, 80), (12, 40), (30, 100), (11, 60)])      # in fewer lines the cursor of a dialog is elsewhere
     # The original leaves halves of wide characters on the screen
     p = pair({"a.txt": TEXT.replace("日本語", "wide"), "b.txt": "second\n" * 30}, *["a.txt", "b.txt"][:rnd.randrange(1, 3)],
              lang=rnd.choice(["en", "ru", "fr"]), rows=size[0], cols=size[1], cfg=cfg)

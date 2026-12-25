@@ -8,7 +8,9 @@ namespace ded::textutil {
 namespace {
 
 Index width_at(char32_t ch, Index x, int tab_width) {
-    if (ch > U' ' && ch < 0x7F) {
+    // Most letters of Latin, Greek and Cyrillic, without a look into the tables: lines may be very long
+    if ((ch >= U' ' && ch < 0x7F) || (ch > 0x7F && ch < 0x300) || (ch >= 0x370 && ch < 0x483) ||
+        (ch > 0x489 && ch < 0x590)) {
         return 1;
     }
     return ch == U'\t' ? tab_width - x % tab_width : unicode::width(ch);
@@ -21,8 +23,11 @@ bool is_plain_space(char32_t ch) {
 }  // namespace
 
 Index col_to_x(TextView line, Index col, int tab_width) {
-    Index x = 0;
-    for (const char32_t ch : line.substr(0, static_cast<size_t>(std::max<Index>(col, 0)))) {
+    return column_after(line.substr(0, static_cast<size_t>(std::max<Index>(col, 0))), 0, tab_width);
+}
+
+Index column_after(TextView part, Index x, int tab_width) {
+    for (const char32_t ch : part) {
         x += width_at(ch, x, tab_width);
     }
     return x;

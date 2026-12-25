@@ -1,10 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
-project(ded VERSION 0.1.0 LANGUAGES C CXX)
+project(ded VERSION 0.1.1 LANGUAGES C CXX)
 
 option(DED_BUILD_TESTS "Build the tests" ON)
 option(DED_WERROR "Treat warnings as errors" OFF)
 option(DED_STANDALONE "Do not need the C++ library of the compiler where the program runs" OFF)
 set(DED_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined")
+option(DED_FUZZ "Build the fuzzing programs in tests/fuzz, Clang only" OFF)
 set(DED_VERSION "${PROJECT_VERSION}")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -24,13 +25,14 @@ else()
   target_compile_options(
     ded_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Wnon-virtual-dtor
                           -fstack-protector-strong $<$<BOOL:${DED_WERROR}>:-Werror>)
-  target_compile_definitions(
-    ded_options INTERFACE $<$<AND:$<NOT:$<CONFIG:Debug>>,$<STREQUAL:${DED_SANITIZE},>>:_FORTIFY_SOURCE=2>)
 endif()
 if(DED_SANITIZE)
   target_compile_options(ded_options INTERFACE -fsanitize=${DED_SANITIZE} -fno-omit-frame-pointer
                                                -fno-sanitize-recover=all)
+  target_compile_definitions(ded_options INTERFACE _GLIBCXX_ASSERTIONS)  # wrong indexes stop the program
   target_link_options(ded_options INTERFACE -fsanitize=${DED_SANITIZE})
+elseif(NOT MSVC)
+  target_compile_definitions(ded_options INTERFACE $<$<NOT:$<CONFIG:Debug>>:_FORTIFY_SOURCE=2>)
 endif()
 
 if(WIN32)
@@ -142,4 +144,8 @@ include(cmake/Package.cmake)
 if(DED_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+if(DED_FUZZ)
+  target_compile_options(ded_options INTERFACE -fsanitize=fuzzer-no-link)
+  add_subdirectory(tests/fuzz)
 endif()

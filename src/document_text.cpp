@@ -244,8 +244,7 @@ std::optional<textutil::Range> Document::paragraph(Index row) const {
     return out;
 }
 
-// Returns the last line of the paragraph as it is now.
-Index Document::format_lines(Index first, Index last, bool justify) {
+Text Document::formatted(Index first, Index last, bool justify) const {
     const auto indent_at = [&](Index row) {
         Text out;
         for (const char32_t ch : textutil::leading_space(buffer.line(row))) {
@@ -253,40 +252,36 @@ Index Document::format_lines(Index first, Index last, bool justify) {
         }
         return out;
     };
-    const Text old = buffer.get_text({first, 0}, {last, buffer.length(last)});
-    Text joined = old;
+    Text joined = buffer.get_text({first, 0}, {last, buffer.length(last)});
     std::replace(joined.begin(), joined.end(), U'\n', U' ');
     const auto lines =
         textutil::wrap_words(textutil::split_words(joined), settings_->right_margin, indent_at(first),
                              last > first ? indent_at(first + 1) : Text(), justify);
-    const Text fresh = textutil::join(lines, U"\n");
-    if (fresh != old) {
-        buffer.replace({first, 0}, {last, buffer.length(last)}, fresh);
-    }
-    return first + std::ssize(lines) - 1;
+    return textutil::join(lines, U"\n");
 }
 
 void Document::format_paragraph(bool justify) {
     const Step step(*this);
     if (has_selection()) {
-        auto [row, end] = selected_lines();
+        const auto [first, end] = selected_lines();
         clear_selection();
-        while (const auto found = paragraph(row)) {
-            if (found->begin > end) {
-                break;
-            }
-            const Index last = format_lines(found->begin, found->end, justify);
-            end += last - found->end;
-            row = last + 1;
+        std::vector<Buffer::Change> changes;
+        Index added = 0;
+        for (auto found = paragraph(first); found && found->begin <= end; found = paragraph(found->end + 1)) {
+            changes.push_back({found->begin, found->end, formatted(found->begin, found->end, justify)});
+            added += changes.back().added();
         }
-        set_cursor({std::min(end + 1, buffer.size() - 1), 0});
+        buffer.replace_lines(std::move(changes));
+        set_cursor({std::min(end + added + 1, buffer.size() - 1), 0});
         return;
     }
     const auto found = paragraph(cursor_.row);
     if (!found) {
         return;
     }
-    Index row = format_lines(found->begin, found->end, justify) + 1;
+    const Buffer::Change change{found->begin, found->end, formatted(found->begin, found->end, justify)};
+    buffer.replace_lines({change});
+    Index row = found->end + change.added() + 1;
     while (row < buffer.size() && textutil::is_blank(buffer.line(row))) {
         ++row;
     }
@@ -414,11 +409,7 @@ Index Document::replace_all(const Pattern& pattern, const Replacement& replaceme
         last = spans.rbegin()->first;
     }
     // Work everything out before the first edit: a search that fails must not leave half of the work
-    struct Change {
-        Index row;
-        Text text;
-    };
-    std::vector<Change> changes;
+    std::vector<Buffer::Change> changes;
     Index count = 0;
     for (const Index row : shown_rows(first, last)) {
         const Text& old = buffer.line(row);
@@ -436,15 +427,12 @@ Index Document::replace_all(const Pattern& pattern, const Replacement& replaceme
         }
         fresh += TextView(old).substr(static_cast<size_t>(at));
         if (here != 0 && fresh != old) {
-            changes.push_back({row, std::move(fresh)});
+            changes.push_back({row, row, std::move(fresh)});
         }
         count += here;
     }
     const Step step(*this);
-    // From the bottom: a replacement may add lines, and those above keep their numbers
-    for (auto change = changes.rbegin(); change != changes.rend(); ++change) {
-        buffer.replace({change->row, 0}, {change->row, buffer.length(change->row)}, change->text);
-    }
+    buffer.replace_lines(std::move(changes));
     clear_selection();
     set_cursor(cursor_);
     return count;

@@ -388,10 +388,16 @@ std::vector<Editor::Pane::Row> Editor::visible_rows(const Pane& pane) const {
         }
         const std::vector<Index> starts = wrap_points(pane, line);
         const Index count = std::ssize(starts);
-        for (Index i = std::min(part, count - 1); i < count && std::ssize(rows) < pane.height; ++i) {
+        const Index first = std::min(part, count - 1);
+        const int tab = settings_->tab_width;
+        Index x = textutil::col_to_x(text, starts[static_cast<size_t>(first)], tab);
+        for (Index i = first; i < count && std::ssize(rows) < pane.height; ++i) {
             const Index begin = starts[static_cast<size_t>(i)];
             const Index end = i + 1 < count ? starts[static_cast<size_t>(i) + 1] : std::ssize(text);
-            rows.push_back({line, begin, end, textutil::col_to_x(text, begin, settings_->tab_width), i == 0});
+            rows.push_back({line, begin, end, x, i == 0});
+            const TextView shown =
+                TextView(text).substr(static_cast<size_t>(begin), static_cast<size_t>(end - begin));
+            x = textutil::column_after(shown, x, tab);
         }
         part = 0;
     }
@@ -590,7 +596,7 @@ void Editor::draw_row(const Pane& pane, const Pane::Row& row, int y, const RowLo
     if (!config_.word_wrap && left > 0 && length > kLongLine) {
         start = std::max<Index>(0, textutil::x_to_col(line, left, tab) - 1);
     }
-    const Index start_x = config_.word_wrap || start > 0 ? textutil::col_to_x(line, start, tab) : 0;
+    const Index start_x = config_.word_wrap ? left : start > 0 ? textutil::col_to_x(line, start, tab) : 0;
     const std::vector<syntax::Piece> words = colored_words(
         *pane.text, line, start,
         config_.word_wrap || length <= kLongLine ? row.end : textutil::x_to_col(line, right, tab));

@@ -27,6 +27,8 @@ class Filter {
     void insert(Index row, Index count, bool before);
     // Lines first..last became one. keep: the line that is left unchanged, if there is one.
     void erase(Index first, Index last, Keep keep);
+    // Other text in place of the lines, with this many lines after the first one.
+    void replace(Index first, Index last, Index lines, Keep keep);
     void reveal(Index row) { rows[row] = 0; }
     Rows rows;
 };
@@ -38,6 +40,7 @@ class Folds {
     explicit Folds(Rows depth) : rows(std::move(depth)) {}
     void insert(Index row, Index count, bool before);
     void erase(Index first, Index last, Keep keep);
+    void replace(Index first, Index last, Index lines, Keep keep);
     bool folded(Index row) const;
     Index end(Index row) const;        // last line of the section folded under row, or row
     bool fold(Index row, Index last);  // hide the lines after row

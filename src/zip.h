@@ -15,7 +15,8 @@ class Error : public std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
-inline constexpr uint64_t kLargestFile = uint64_t{256} << 20;  // unpacked; protects from "zip bombs"
+// Unpacked, of everything that is read from an archive; protects from "zip bombs".
+inline constexpr uint64_t kMostData = uint64_t{256} << 20;
 
 class Reader {
   public:
@@ -24,7 +25,8 @@ class Reader {
 
     const std::vector<std::string>& names() const { return names_; }
     bool contains(const std::string& name) const { return find(name) != nullptr; }
-    // Nothing if there is no such file. Throws Error if it is damaged, encrypted or too large.
+    // Nothing if there is no such file. Throws Error if it is damaged or encrypted, or if too much is
+    // read already.
     std::optional<Bytes> read(const std::string& name) const;
 
   private:
@@ -42,6 +44,7 @@ class Reader {
     ByteView data_;
     std::vector<Entry> entries_;
     std::vector<std::string> names_;
+    mutable uint64_t left_ = kMostData;
     uint64_t shift_ = 0;  // of all offsets, if something stands before the archive
 };
 

@@ -120,7 +120,7 @@ std::optional<Bytes> Reader::read(const std::string& name) const {
     if ((entry->flags & 1U) != 0) {
         throw Error("the archive is encrypted");
     }
-    if (entry->size > kLargestFile) {
+    if (entry->size > left_) {
         throw Error("the file in the archive is too large");
     }
     const uint64_t at = entry->offset + shift_;
@@ -144,6 +144,7 @@ std::optional<Bytes> Reader::read(const std::string& name) const {
     if (checksum_of(out) != entry->checksum) {
         throw Error("the archive is damaged");
     }
+    left_ -= std::min<uint64_t>(left_, out.size());
     return out;
 }
 

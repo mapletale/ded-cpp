@@ -102,6 +102,8 @@ class PosixTerminal final : public Terminal {
         set_signal(SIGWINCH, on_signal, SA_RESTART);
         set_signal(SIGCONT, on_signal, SA_RESTART);
         set_signal(SIGPIPE, SIG_IGN, 0);
+        // A file over the limit of "ulimit -f" must be an error of writing, not the end of the program
+        set_signal(SIGXFSZ, SIG_IGN, 0);
         for (const int number : kStops) {
             if (!is_ignored(number)) {  // nohup
                 set_signal(number, on_signal, SA_RESTART);

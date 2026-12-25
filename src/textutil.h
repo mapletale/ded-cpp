@@ -21,6 +21,8 @@ namespace textutil {
 
 // Index of a character -> its column on the screen.
 Index col_to_x(TextView line, Index col, int tab_width);
+// The column where a part of a line ends that starts in the column x.
+Index column_after(TextView part, Index x, int tab_width);
 // Column on the screen -> index of the character that covers it.
 Index x_to_col(TextView line, Index x, int tab_width);
 Index display_width(TextView text, int tab_width = 8);
