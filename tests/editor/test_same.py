@@ -117,12 +117,12 @@ class Pair:
 
     def same(self, what, timeout=20):
         """Wait until both screens are the same and stay so."""
-        end = time.time() + timeout
-        quiet = time.time()
+        end = time.monotonic() + timeout
+        quiet = time.monotonic()
         while True:
             if any([s.feed_ready() for s in self.sessions]):
-                quiet = time.time()
-            now = time.time()
+                quiet = time.monotonic()
+            now = time.monotonic()
             if now - quiet > 0.04:
                 mine, original = (s.picture() for s in self.sessions)
                 status = mine[0][-2:-1], original[0][-2:-1]
@@ -142,7 +142,7 @@ class Pair:
     def keys(self, *keys):
         for key in keys:
             self.log.append(key)
-            time.sleep(max(0, self.changed + 0.35 - time.time()))
+            time.sleep(max(0, self.changed + (0.6 if os.environ.get("CI") else 0.35) - time.monotonic()))
             for s in self.sessions:
                 s.send(key)
             if key == ESC:

@@ -117,7 +117,10 @@ jobs:
         run: |
           export DED="$PWD/build/${{ matrix.preset }}/ded"
           cd tests/editor
-          python -m pytest -q -n auto
+          # The computers with macOS stop for a second now and then, and these tests type in real time.
+          # A real mistake fails twice; what has passed only the second time is in the summary.
+          if [ "$RUNNER_OS" = macOS ]; then again="--reruns 1 -r R"; fi
+          python -m pytest -q -n auto ${again:-}
       - name: The program needs no other files
         if: matrix.preset != 'vcpkg-sanitize'
         run: |
