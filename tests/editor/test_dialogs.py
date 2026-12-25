@@ -273,20 +273,27 @@ def test_killed_while_another_window_has_the_same_file(term, tmp_path):
 
 
 def test_typing_does_not_answer_a_sudden_question(term, tmp_path):
-    f = make(tmp_path)
-    t = term(f, cfg=OFF)
-    t.keys("unsaved ")
-    t.wait_for("unsaved text")
-    crash(t)
-    t = term(f, cfg=OFF)
-    assert "Restore it?" in t.text()
-    crash(t)                                # an unanswered question deletes nothing
-    t = term(f, cfg=OFF, wait=0.2)
-    end = time.time() + 20
-    while "Restore it?" not in t.text() and time.time() < end:
-        t.keys("n", wait=0.02)
-    t.keys("n", "n", "n", wait=0.05)        # still typing, not looking at the screen
-    t.pump(0.6)
+    for attempt in range(10):
+        f = make(tmp_path, "%d.txt" % attempt)
+        t = term(f, cfg=OFF)
+        t.keys("unsaved ")
+        t.wait_for("unsaved text")
+        crash(t)
+        t = term(f, cfg=OFF)
+        assert "Restore it?" in t.text()
+        crash(t)                            # an unanswered question deletes nothing
+        t = term(f, cfg=OFF, wait=0.2)
+        end = time.time() + 20
+        last, pause = time.time(), 0
+        more = 3                            # still typing, not looking at the screen
+        while more and time.time() < end:
+            t.keys("n", wait=0.02)
+            last, pause = time.time(), max(pause, time.time() - last)
+            more -= "Restore it?" in t.text()
+        t.pump(0.6)
+        if "Restore it?" in t.text() or pause < 0.2:
+            break                           # or this computer was too slow to type without pauses: once more
+        crash(t)
     assert "Restore it?" in t.text()
     t.answer("y", "unsaved text")
     t.quit()
