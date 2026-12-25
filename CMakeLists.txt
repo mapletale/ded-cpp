@@ -40,13 +40,30 @@ else()
                        src/shared_file_posix.cpp src/sysinfo_posix.cpp src/terminal_posix.cpp)
 endif()
 
+# The dictionaries are a part of the program.
+file(GLOB dictionaries CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/dictionaries/*.gz")
+list(JOIN dictionaries "," dictionary_list)
+set(embedded "${CMAKE_CURRENT_BINARY_DIR}/embedded.cpp")
+add_custom_command(
+  OUTPUT "${embedded}"
+  COMMAND "${CMAKE_COMMAND}" "-DOUT=${embedded}" "-DFILES=${dictionary_list}" -P
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFiles.cmake"
+  DEPENDS ${dictionaries} cmake/EmbedFiles.cmake
+  VERBATIM)
+
 add_library(
   ded_core STATIC
+  src/autocorrect.cpp
+  src/big_integer.cpp
   src/boxdraw.cpp
   src/buffer.cpp
+  src/calc.cpp
+  src/calc_window.cpp
   src/cells.cpp
   src/check.cpp
   src/clipboard.cpp
+  src/compare.cpp
+  src/compare_view.cpp
   src/config.cpp
   src/crypt.cpp
   src/document.cpp
@@ -60,7 +77,9 @@ add_library(
   src/encodings.cpp
   src/file_dialog.cpp
   src/file_store.cpp
+  src/gzip.cpp
   src/help.cpp
+  src/hex_view.cpp
   src/i18n.cpp
   src/input.cpp
   src/journal.cpp
@@ -74,18 +93,22 @@ add_library(
   src/recovery.cpp
   src/screen.cpp
   src/sha1.cpp
-  src/terminal.cpp
+  src/spell.cpp
+  src/syntax.cpp
   src/sysinfo.cpp
+  src/terminal.cpp
   src/text_format.cpp
   src/textutil.cpp
   src/themes.cpp
   src/trash.cpp
   src/ui.cpp
   src/unicode.cpp
+  "${embedded}"
   ${platform_sources})
 target_include_directories(ded_core PUBLIC src)
 target_compile_definitions(ded_core PUBLIC DED_VERSION="${DED_VERSION}")
-target_link_libraries(ded_core PUBLIC ded_options PRIVATE ded::sodium ded::utf8proc ded::pcre2 Threads::Threads)
+target_link_libraries(ded_core PUBLIC ded_options PRIVATE ded::sodium ded::utf8proc ded::pcre2 ded::hunspell
+                                                         ZLIB::ZLIB Threads::Threads)
 if(WIN32)
   target_link_libraries(ded_core PRIVATE advapi32 user32)
 endif()

@@ -4,10 +4,12 @@
   "version-string": "0.1.0-dev",
   "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
   "dependencies": [
+    "hunspell",
     "libsodium",
     "nlohmann-json",
     "pcre2",
-    "utf8proc"
+    "utf8proc",
+    "zlib"
   ],
   "features": {
     "tests": {
