@@ -69,9 +69,10 @@ class Term:
         env["PATH"] = str(tmp_path / "no programs")     # tests that run together would share the clipboard
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
+            # Before the program starts, or it may see another size first
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
             os.chdir(str(tmp_path))
             self.execute(args, env)
-        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.screen = Screen(cols, rows)
         self.stream = Stream(self.screen)
         self.exited = None
