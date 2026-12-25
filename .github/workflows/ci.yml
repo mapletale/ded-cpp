@@ -44,10 +44,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy ninja-build age autoconf automake libtool
+          sudo apt-get install -qy ninja-build age autoconf autoconf-archive automake libtool
       - name: Tools on macOS
         if: runner.os == 'macOS'
-        run: brew install ninja age autoconf automake libtool
+        run: brew install ninja age autoconf autoconf-archive automake libtool
       - name: Compiler on Windows
         if: runner.os == 'Windows'
         shell: pwsh
