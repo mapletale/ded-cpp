@@ -11,7 +11,7 @@
 #include <thread>
 
 #include "paths.h"
-#include "process.h"
+#include "child_process.h"
 
 extern char** environ;  // NOLINT: the name is given by POSIX
 

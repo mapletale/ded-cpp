@@ -2,7 +2,7 @@
 #include <cstdlib>
 
 #include "clipboard.h"
-#include "process.h"
+#include "child_process.h"
 #include "unicode.h"
 
 namespace ded::clipboard {

@@ -5,7 +5,7 @@
 #include <string>
 #include <thread>
 
-#include "process.h"
+#include "child_process.h"
 
 namespace ded::process {
 namespace {

@@ -3,7 +3,7 @@
 #include "exporting.h"
 #include "paths.h"
 #include "printing.h"
-#include "process.h"
+#include "child_process.h"
 #include "textutil.h"
 #include "unicode.h"
 
