@@ -8,6 +8,7 @@
 #include "file_store.h"
 #include "gzip.h"
 #include "spell.h"
+#include "unicode.h"
 #include "user_folders.h"
 
 using namespace ded;
@@ -43,7 +44,7 @@ TEST_CASE("spelling: words of three languages") {
     REQUIRE(speller.has_dictionaries());
     for (const TextView word : {U"color", U"привет", U"Ёлка", U"français", U"don’t", U"кто-то", U"x", U"NASA",
                                 U"abc1", U"日本語", U"mixтура"}) {
-        CAPTURE(std::string(word.begin(), word.end()).size());
+        CAPTURE(unicode::to_utf8(word));
         CHECK(speller.is_correct(Text(word)));
     }
     for (const TextView word : {U"colr", U"превет", U"francais", U"red-gren"}) {
