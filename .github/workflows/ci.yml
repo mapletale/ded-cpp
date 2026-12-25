@@ -32,7 +32,7 @@ jobs:
           - { name: Linux GCC, os: ubuntu-24.04, preset: vcpkg, cc: gcc, cxx: g++, package: linux-x64, container: "quay.io/pypa/manylinux_2_28_x86_64@sha256:bebc4d849e2a03ded5255f6ab2bc20accf34e892eb2f2e5d9d8341acf8836058" }
           - { name: Linux ARM64, os: ubuntu-24.04-arm, preset: vcpkg, cc: gcc, cxx: g++, package: linux-arm64, container: "quay.io/pypa/manylinux_2_28_aarch64@sha256:d2196af56918e44fe6bac0940fd5b8eeb5ca320fa0e451b1eb314780f7516ace" }
           - { name: Linux Clang with memory checks, os: ubuntu-24.04, preset: vcpkg-sanitize, cc: clang, cxx: clang++ }
-          - { name: macOS ARM64, os: macos-latest, preset: vcpkg, cc: clang, cxx: clang++, package: macos-arm64 }
+          - { name: macOS ARM64, os: macos-15, preset: vcpkg, cc: clang, cxx: clang++, package: macos-arm64 }
           - { name: macOS Intel, os: macos-15-intel, preset: vcpkg, cc: clang, cxx: clang++, package: macos-x64 }
           - { name: Windows, os: windows-latest, preset: vcpkg-windows, cc: cl, cxx: cl, package: windows-x64 }
     env:
