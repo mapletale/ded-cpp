@@ -1,5 +1,7 @@
 #include "paths.h"
 
+#include <sys/stat.h>
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -9,7 +11,6 @@
 #include <windows.h>
 #else
 #include <pwd.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #endif
 

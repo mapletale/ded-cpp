@@ -18,7 +18,7 @@ include(DedDependencies)
 add_library(ded_options INTERFACE)
 if(MSVC)
   target_compile_options(ded_options INTERFACE /W4 /utf-8 /permissive- $<$<BOOL:${DED_WERROR}>:/WX>)
-  target_compile_definitions(ded_options INTERFACE UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
+  target_compile_definitions(ded_options INTERFACE UNICODE _UNICODE NOMINMAX _CRT_SECURE_NO_WARNINGS)
 else()
   target_compile_options(
     ded_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Wnon-virtual-dtor

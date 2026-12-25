@@ -1,6 +1,5 @@
 // The calls to the system for Windows.
 #define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <windows.h>
 // must come after windows.h
 #include <aclapi.h>
