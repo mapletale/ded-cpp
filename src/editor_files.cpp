@@ -987,7 +987,7 @@ void Editor::cmd_set_encoding() {
             buffer.format.encoding = *encoding;
             buffer.mark_unsaved();  // not saved in this encoding yet
         }
-        message(say("Encoding for saving: %s (press F2)", encodings::display_name(*encoding)));
+        message(say("Encoding for saving: %s (press F2)", tr(encodings::display_name(*encoding))));
     }
 }
 
@@ -1016,7 +1016,7 @@ void Editor::cmd_reload_encoding() {
     if (buffer.lossy) {
         message(say("Not all of it is %s, saving will ask", short_name(*encoding)), true);
     } else {
-        message(say("Reloaded as %s", encodings::display_name(*encoding)));
+        message(say("Reloaded as %s", tr(encodings::display_name(*encoding))));
     }
 }
 
@@ -1109,7 +1109,7 @@ void Editor::cmd_stats() {
     }
     Text words_about =
         say("Lines: %d\nWords: %d\nCharacters: %d\nWithout spaces: %d\nSize: %d bytes\nEncoding: %s", lines,
-            words, characters, solid, size, encodings::display_name(buffer.format.encoding));
+            words, characters, solid, size, tr(encodings::display_name(buffer.format.encoding)));
     if (buffer.lock) {
         words_about += U"\n" + say("Encryption: %s", buffer.lock->about());
     }

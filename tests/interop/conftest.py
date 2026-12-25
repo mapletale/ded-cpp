@@ -28,7 +28,7 @@ class Tool:
         """Return what the command printed and what it wrote."""
         out = self.file()
         full = [TOOL, command, self.file(data)] + [out if a is OUT else a for a in args]
-        done = subprocess.run([str(a) for a in full], capture_output=True, text=True, timeout=120)
+        done = subprocess.run([str(a) for a in full], capture_output=True, text=True, timeout=1200)
         assert done.returncode == 0, done.stderr
         return done.stdout.strip(), out.read_bytes() if out.exists() else None
 

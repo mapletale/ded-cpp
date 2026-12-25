@@ -102,6 +102,10 @@ def difference(mine, original):
     return out
 
 
+# A busy machine may need this long to begin with a key; until then both screens are the same too
+QUIET = 0.15 if os.environ.get("CI") else 0.04
+
+
 class Pair:
     def __init__(self, tmp_path, files=None, args=(), **kw):
         self.sessions = []
@@ -130,7 +134,7 @@ class Pair:
                 status = mine[0][-2:-1], original[0][-2:-1]
                 if status != self.status:           # a message is hidden by a key only after 0.3 s
                     self.status, self.changed = status, now
-                if mine == original and now - quiet > (0.25 if what == "start" else 0.04):
+                if mine == original and now - quiet > (0.25 if what == "start" else QUIET):
                     return
                 if now - quiet > 1 and "[Errno " in show(original) and "No such file" in show(mine):
                     return              # the number of the error is not shown here
@@ -413,6 +417,15 @@ def test_every_command(pair, menu, answer):
             p.keys(answer, ENTER)
         p.keys(ESC, ESC, ESC)
     p.files("a.txt", "b.txt", "a.txt~")
+
+
+@pytest.mark.parametrize("lang", ["ru", "fr"])
+def test_name_of_an_encoding_in_other_languages(pair, lang):
+    p = pair({"a.txt": TEXT.replace("日本語", "wide")}, "a.txt", lang=lang, cfg={"autosave": False, "journal": True})
+    for command in ("reload_encoding", "set_encoding"):
+        p.keys(F10 + DOWN * COMMANDS["file"].index(command) + ENTER, HOME + DOWN, ENTER)
+        assert "BOM" in show(p.sessions[0].picture())
+    p.keys(F10 + DOWN * COMMANDS["file"].index("stats") + ENTER, ESC)
 
 
 # Not here: what does not exist yet and what shows the time
