@@ -1,0 +1,11 @@
+build/
+out/
+vcpkg_installed/
+.cache/
+.venv/
+__pycache__/
+*.pyc
+compile_commands.json
+CMakeUserPresets.json
+*.ded-recover
+.ded-*
