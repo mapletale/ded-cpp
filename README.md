@@ -3,18 +3,23 @@
 A rewrite of [Dornix Editor](https://github.com/mapletale/dornix-editor), a console text editor for
 Linux, Windows and macOS, from Python to C++.
 
-The rewrite is in progress. The editor itself is not here yet; what works is the ground under it:
+The rewrite is in progress. What works:
 
-- reading and writing text in UTF-8, UTF-16, Windows-1251, KOI8-R, CP866 and other encodings, byte for byte
+- windows, tabs, menus and dialogs in English, Russian and French, with the same keys, colors and settings files as
+  in the Python version
+- text in UTF-8, UTF-16, Windows-1251, KOI8-R, CP866 and other encodings, byte for byte
 - saving that leaves either the old file or the new one, whatever goes wrong
+- recovery copies: unsaved text comes back after a crash, also from one version to the other
 - files encrypted with a password in the open [age](https://age-encryption.org) format, the same as in the
   Python version
-- all editing commands: selections and column blocks, undo, search with regular expressions, formatting, folding,
-  the line filter, line drawing
-- the terminal: keys with any modifiers in any keyboard layout, the mouse, pastes, windows of any size, color themes,
-  the clipboard of the system; no curses library and no database of terminals
+- selections and column blocks, undo, search with regular expressions, formatting, folding, the line filter, line
+  drawing, macros, bookmarks, word completion, the journal of saved files
+
+Not here yet: syntax colors, spelling, AutoCorrect, comparing texts, the calculator, the hex view, books, export and
+printing.
 
 ```sh
+ded notes.txt todo.txt:12    # open two files, the second one at line 12
 ded --check diary.txt    # check that an encrypted file can be read in full
 ```
 

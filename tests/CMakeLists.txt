@@ -7,11 +7,14 @@ add_executable(
   test_buffer.cpp
   test_check.cpp
   test_clipboard.cpp
+  test_config.cpp
   test_crypt.cpp
   test_document.cpp
   test_encodings.cpp
   test_file_store.cpp
   test_input.cpp
+  test_json.cpp
+  test_recovery.cpp
   test_screen.cpp
   test_text_format.cpp
   test_textutil.cpp

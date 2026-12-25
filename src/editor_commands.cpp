@@ -10,6 +10,7 @@
 #include "i18n.h"
 #include "journal.h"
 #include "paths.h"
+#include "sysinfo.h"
 #include "unicode.h"
 
 namespace ded {
@@ -1603,8 +1604,19 @@ void Editor::cmd_help() {
 }
 
 void Editor::cmd_about() {
-    ui_.view_text(say("About Dornix Editor"), say("Dornix Editor (ded) %s", DED_VERSION) + U"\n\n" +
-                                                  say("Settings: %s", paths::to_text(config::folder())));
+    const auto rows = sysinfo::rows(terminal_, ui_.screen().size());
+    Index width = 0;
+    for (const auto& [name, value] : rows) {
+        width = std::max(width, textutil::display_width(name) + 2);
+    }
+    Text text = Text(U"Dornix Editor (ded) ") + unicode::from_utf8(DED_VERSION) + U"\n\n" +
+                say("System information:") + U"\n";
+    for (const auto& [name, value] : rows) {
+        const Index padding = width - textutil::display_width(name);
+        text += U"  " + name + Text(static_cast<size_t>(padding), U' ') + value + U"\n";
+    }
+    ui_.view_text(say("About Dornix Editor"),
+                  text + U"\n" + say("Settings: %s", paths::to_text(config::folder())));
 }
 
 void Editor::cmd_menu() {

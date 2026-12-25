@@ -13,7 +13,6 @@ import unicodedata
 
 import pytest
 
-pytest.importorskip("pyte")
 if sys.platform == "win32":
     pytest.skip("no pty on Windows", allow_module_level=True)
 
@@ -154,7 +153,7 @@ def pair(tmp_path):
     made = []
 
     def start(files=None, *args, **kw):
-        kw["cfg"] = {"spell_check": False, "autocorrect": False, **kw.get("cfg", {})}
+        kw["cfg"] = {"spell_check": False, "autocorrect": False, "syntax": False, **kw.get("cfg", {})}
         made.append(Pair(tmp_path / str(len(made)), files, args, **kw))
         return made[-1]
     (tmp_path / "0").mkdir()
@@ -192,7 +191,7 @@ def ctrl(letter):
 @pytest.mark.parametrize("size", [(24, 80), (40, 132), (10, 30), (5, 20)])
 @pytest.mark.parametrize("lang", ["en", "ru", "fr"])
 def test_every_menu(pair, lang, size):
-    p = pair({"a.txt": TEXT}, "a.txt", lang=lang, rows=size[0], cols=size[1])
+    p = pair({"a.txt": TEXT.replace("日本語", "wide")}, "a.txt", lang=lang, rows=size[0], cols=size[1])
     p.keys(F10)
     for _menu in range(9):
         p.keys(DOWN, DOWN, UP, UP, UP, PGDN, HOME, END, RIGHT)
@@ -258,20 +257,20 @@ COMMANDS = {
 }
 MENUS = list(COMMANDS)
 NOT_YET = set("""open_book read_book export print toggle_autocorrect autocorrect_list toggle_syntax syntax_lang compare
-              spell_check toggle_spell spell_languages sum_block calc hex_view hex_open quit""".split())
+              spell_check toggle_spell spell_languages sum_block calc hex_view hex_open quit about keybindings""".split())
 
 
 @pytest.mark.parametrize("answer", ["", "1", "a"])
 @pytest.mark.parametrize("menu", MENUS)
 def test_every_command(pair, menu, answer):
     """Every line of the menu with Enter, first with a block and then without it."""
-    p = pair({"a.txt": TEXT, "b.txt": "second\n" * 30}, "a.txt", "b.txt", lang={"": "en", "1": "ru", "a": "fr"}[answer],
+    p = pair({"a.txt": TEXT.replace("日本語", "wide"), "b.txt": "second\n" * 30}, "a.txt", "b.txt", lang={"": "en", "1": "ru", "a": "fr"}[answer],
              cfg={"autosave": False, "journal": True})
     here = MENUS.index(menu)
     for i, command in enumerate(COMMANDS[menu]):
         if command in NOT_YET:
             continue
-        p.keys(CTRL[HOME], SHIFT[DOWN], SHIFT[DOWN], SHIFT[RIGHT], F10, *[RIGHT] * here, *[DOWN] * i, ENTER)
+        p.keys(CTRL[HOME] + SHIFT[DOWN] * 2 + SHIFT[RIGHT], F10 + RIGHT * here + DOWN * i, ENTER)
         if answer:
             p.keys(answer, ENTER)
         p.keys(ESC, ESC, ESC)

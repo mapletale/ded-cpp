@@ -34,10 +34,10 @@ endif()
 
 if(WIN32)
   set(platform_sources src/clipboard_windows.cpp src/console_windows.cpp src/file_system_windows.cpp
-                       src/shared_file_windows.cpp src/terminal_windows.cpp)
+                       src/shared_file_windows.cpp src/sysinfo_windows.cpp src/terminal_windows.cpp)
 else()
   set(platform_sources src/clipboard_posix.cpp src/console_posix.cpp src/file_system_posix.cpp
-                       src/shared_file_posix.cpp src/terminal_posix.cpp)
+                       src/shared_file_posix.cpp src/sysinfo_posix.cpp src/terminal_posix.cpp)
 endif()
 
 add_library(
@@ -75,6 +75,7 @@ add_library(
   src/screen.cpp
   src/sha1.cpp
   src/terminal.cpp
+  src/sysinfo.cpp
   src/text_format.cpp
   src/textutil.cpp
   src/themes.cpp

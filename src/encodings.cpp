@@ -297,7 +297,7 @@ const char* short_name(Encoding encoding) {
     return names_of(encoding).brief;
 }
 const char* display_name(Encoding encoding) {
-    return tr(names_of(encoding).shown);
+    return names_of(encoding).shown;
 }
 const char* codec_name(Encoding encoding) {
     return names_of(encoding).codec;

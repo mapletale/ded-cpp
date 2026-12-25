@@ -10,7 +10,7 @@ import pytest
 
 if sys.platform == "win32":
     pytest.skip("see test_terminal_windows.py", allow_module_level=True)
-pyte = pytest.importorskip("pyte")
+import pyte  # noqa: E402
 # The child calls exec at once, so the threads of the parent do not matter
 pytestmark = pytest.mark.filterwarnings("ignore:.*fork.*:DeprecationWarning")
 

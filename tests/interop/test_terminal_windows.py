@@ -10,8 +10,8 @@ import pytest
 
 if sys.platform != "win32":
     pytest.skip("Windows only", allow_module_level=True)
-pyte = pytest.importorskip("pyte")
-winpty = pytest.importorskip("winpty")
+import pyte  # noqa: E402
+import winpty  # noqa: E402
 
 TOOL = os.path.join(os.path.dirname(os.environ["DED_TESTTOOL"]), "ded_termtool.exe")
 

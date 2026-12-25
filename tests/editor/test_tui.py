@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-pyte = pytest.importorskip("pyte")
+import pyte  # noqa: E402
 if sys.platform == "win32":
     pytest.skip("no pty on Windows", allow_module_level=True)
 

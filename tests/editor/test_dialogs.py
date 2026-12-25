@@ -10,7 +10,6 @@ import time
 
 import pytest
 
-pytest.importorskip("pyte")
 if sys.platform == "win32":
     pytest.skip("no pty on Windows", allow_module_level=True)
 
