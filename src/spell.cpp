@@ -35,6 +35,10 @@ bool is_part_of_word(char32_t ch) {
     return ch != U'_' && unicode::is_word(ch) && !unicode::is_digit(ch);
 }
 
+bool is_number(char32_t ch) {  // also "₂"
+    return unicode::is_digit(ch) || unicode::is_other_number(ch);
+}
+
 // There are capital letters and no small ones.
 bool is_upper(TextView word) {
     return has(word, unicode::is_upper) && !has(word, unicode::is_lower);
@@ -266,8 +270,8 @@ bool Speller::is_correct(const Text& word) {
 }
 
 bool Speller::check(const Text& word) {
-    if (word.size() < 2 || is_upper(word) || has(word, unicode::is_digit) ||
-        known_.contains(unicode::lower(word)) || (has(word, is_cyrillic) && has(word, is_latin))) {
+    if (word.size() < 2 || is_upper(word) || has(word, is_number) || known_.contains(unicode::lower(word)) ||
+        (has(word, is_cyrillic) && has(word, is_latin))) {
         return true;
     }
     const std::vector<Dictionary*> dictionaries = dictionaries_for(word);

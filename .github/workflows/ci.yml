@@ -104,7 +104,7 @@ jobs:
             macOS) otool -L build/${{ matrix.preset }}/ded ;;
             Windows) dumpbin -nologo -dependents build/${{ matrix.preset }}/ded.exe ;;
           esac | tee needed.txt
-          if grep -iE 'sodium|utf8proc|pcre|msvcp|vcruntime' needed.txt; then exit 1; fi
+          if grep -iE 'sodium|utf8proc|pcre|hunspell|iconv|zlib|msvcp|vcruntime' needed.txt; then exit 1; fi
 
   style:
     name: Code style

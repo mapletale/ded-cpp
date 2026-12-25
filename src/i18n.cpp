@@ -82,6 +82,9 @@ void Argument::append_to(Text& out, char type, int width, char pad) const {
 
 Text say(const char* english, std::initializer_list<Argument> values) {
     const std::string_view text = tr(english);
+    if (values.size() == 0) {
+        return unicode::from_utf8(text);  // "%" is an ordinary character here
+    }
     const auto names = names_in(english);
     Text out;
     size_t next = 0;

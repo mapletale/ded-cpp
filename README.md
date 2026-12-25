@@ -14,12 +14,14 @@ The rewrite is in progress. What works:
   Python version
 - selections and column blocks, undo, search with regular expressions, formatting, folding, the line filter, line
   drawing, macros, bookmarks, word completion, the journal of saved files
+- spelling in English, Russian and French, AutoCorrect, syntax colors
+- comparing two texts side by side, a calculator, the sum of the numbers in a block, a hex view
 
-Not here yet: syntax colors, spelling, AutoCorrect, comparing texts, the calculator, the hex view, books, export and
-printing.
+Not here yet: books, export and printing.
 
 ```sh
 ded notes.txt todo.txt:12    # open two files, the second one at line 12
+ded --diff old.txt new.txt    # compare two files
 ded --check diary.txt    # check that an encrypted file can be read in full
 ```
 
@@ -39,8 +41,8 @@ cmake --preset vcpkg            # on Windows: vcpkg-windows
 cmake --build --preset vcpkg
 ```
 
-With the libraries of the system (libsodium, utf8proc, PCRE2 with 32-bit characters,
-doctest, nlohmann-json and pkg-config):
+With the libraries of the system (libsodium, utf8proc, PCRE2 with 32-bit characters, Hunspell,
+zlib, doctest, nlohmann-json and pkg-config):
 
 ```sh
 cmake --preset system
@@ -76,5 +78,6 @@ DED=$PWD/../../build/system/ded pytest -n auto
 
 ## License
 
-[MIT](LICENSE). The files in `tests/interop/age-testkit.zip` come from
+[MIT](LICENSE). The libraries and dictionaries inside the program have their own licenses, see
+[THIRD_PARTY.md](THIRD_PARTY.md). The files in `tests/interop/age-testkit.zip` come from
 [C2SP/CCTV](https://github.com/C2SP/CCTV/tree/main/age).

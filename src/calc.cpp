@@ -16,6 +16,11 @@ constexpr size_t kMostBits = 13000;     // of a power of whole numbers
 constexpr size_t kMostDigits = 4300;    // of a printed answer
 constexpr const char* kPercent = "_p";  // how the percent sign is written for the parser
 
+// The expression is right, but its value cannot be written.
+class NoAnswer : public Error {
+    using Error::Error;
+};
+
 [[noreturn]] void fail(const char* why) {
     throw Error(why);
 }
@@ -87,15 +92,6 @@ Number divide(const Number& a, const Number& b) {
     return a.real() / b.real();
 }
 
-// The remainder has the sign of the divisor.
-double remainder_down(double a, double b) {
-    const double rest = std::fmod(a, b);
-    if (rest == 0) {
-        return std::copysign(0.0, b);
-    }
-    return (rest < 0) != (b < 0) ? rest + b : rest;
-}
-
 Number divide_down(const Number& a, const Number& b, bool remainder) {
     if (b.is_zero()) {
         fail("division by zero");
@@ -106,11 +102,17 @@ Number divide_down(const Number& a, const Number& b, bool remainder) {
     }
     const double x = a.real();
     const double y = b.real();
-    const double rest = remainder_down(x, y);
+    double rest = std::fmod(x, y);
+    double quotient = (x - rest) / y;
+    if (rest == 0) {
+        rest = std::copysign(0.0, y);
+    } else if ((rest < 0) != (y < 0)) {  // the remainder has the sign of the divisor
+        rest += y;
+        quotient -= 1;
+    }
     if (remainder) {
         return rest;
     }
-    const double quotient = (x - rest) / y;
     const double floor = std::floor(quotient);
     return quotient - floor > 0.5 ? floor + 1 : floor;
 }
@@ -176,7 +178,7 @@ BigInteger round_whole(const BigInteger& x, int zeros, bool exact) {
 Number round(const std::vector<Number>& arguments) {
     const Number& x = arguments[0];
     int places = 0;
-    if (arguments.size() == 2) {
+    if (arguments.size() == 2 && !arguments[1].is_zero()) {
         const auto count = arguments[1].is_whole() ? arguments[1].whole().small() : std::nullopt;
         if (!count || std::abs(*count) > 400) {
             fail("too many digits");
@@ -652,7 +654,10 @@ Normal normalize(TextView expression) {
 Text to_text(const Number& number, bool comma) {
     std::string text;
     if (!number.is_whole()) {
-        const double value = check(number.real());
+        const double value = number.real();
+        if (!std::isfinite(value)) {
+            throw NoAnswer("not a number");
+        }
         if (value == std::trunc(value) && std::fabs(value) < 1e15) {
             return unicode::from_utf8(BigInteger::from_double(value).to_string());
         }
@@ -666,7 +671,7 @@ Text to_text(const Number& number, bool comma) {
     }
     text = number.whole().to_string();
     if (text.size() - (text[0] == '-' ? 1 : 0) > kMostDigits) {
-        fail("too big");
+        throw NoAnswer("too big");
     }
     return unicode::from_utf8(text);
 }
@@ -735,6 +740,8 @@ std::optional<Found> evaluate_tail(TextView line) {
         }
         try {
             return Found{Text(part), evaluate(part)};
+        } catch (const NoAnswer&) {
+            return std::nullopt;
         } catch (const Error&) {  // NOLINT: a shorter one may be right
         }
     }

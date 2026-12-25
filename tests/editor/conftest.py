@@ -7,7 +7,7 @@ The program comes from the environment variable DED.
 import pytest
 
 # Parts of the original that are not written yet. strict: a test that starts to pass must leave the list.
-NOT_YET = """test_reading_mode test_read_text_file_as_book test_switched_off_feature_leaves_menu_and_key
+NOT_YET = """test_reading_mode test_read_text_file_as_book
 test_write_block_and_export_do_not_replace_by_enter""".split()
 
 

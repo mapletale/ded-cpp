@@ -5,6 +5,7 @@ add_executable(
   ded_tests
   main.cpp
   test_buffer.cpp
+  test_calc.cpp
   test_check.cpp
   test_clipboard.cpp
   test_config.cpp
@@ -12,10 +13,12 @@ add_executable(
   test_document.cpp
   test_encodings.cpp
   test_file_store.cpp
+  test_hex.cpp
   test_input.cpp
   test_json.cpp
   test_recovery.cpp
   test_screen.cpp
+  test_spell.cpp
   test_text_format.cpp
   test_textutil.cpp
   test_unicode.cpp)

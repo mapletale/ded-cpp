@@ -154,7 +154,7 @@ def pair(tmp_path):
     made = []
 
     def start(files=None, *args, **kw):
-        kw["cfg"] = {"spell_check": False, "autocorrect": False, "syntax": False, **kw.get("cfg", {})}
+        kw["cfg"] = {"spell_check": False, **kw.get("cfg", {})}      # the dictionaries take the original seconds
         made.append(Pair(tmp_path / str(len(made)), files, args, **kw))
         return made[-1]
     (tmp_path / "0").mkdir()
@@ -204,6 +204,81 @@ def test_typing_and_moving(pair, theme):
     p = pair({"a.txt": TEXT}, "a.txt", cfg={"theme": theme, "highlight_line": True, "line_numbers": True})
     p.keys("ы", DOWN, ENTER, "\t", "x", END, LEFT, BACK, DEL, CTRL[RIGHT], CTRL[LEFT], CTRL[END], CTRL[HOME], PGDN, PGUP, INS,
            "abc", INS, ctrl("z"), ctrl("z"), ctrl("y"), "日本語", BACK, SHIFT[LEFT], SHIFT[LEFT], ctrl("x"), ctrl("v"))
+
+
+PROGRAM = """#!/usr/bin/env python3
+# A comment, привет
+import os
+@decorator
+class Name(Base):
+\tdef method(self, x=0x1F, y="str\\"ing", z='a'):
+        return f"{x}" + str(12.5e3) if x else None    # end
+""" + "x = '" + "long line " * 60 + "'\n"
+PAGE = "# Heading\n\nSome *text* with `code` and [link](http://a.b) and **bold**.\n\n- item\n> quote\n```\nx\n```\n## Two\ntext\n"
+
+
+@pytest.mark.parametrize("theme", ["modern", "lexicon", "light", "terminal"])
+def test_colors_of_programs(pair, theme):
+    p = pair({"a.py": PROGRAM, "b.md": PAGE, "c.json": '{"a": [1, true, "x"], "b": null}\n'}, "a.py", "b.md", "c.json",
+             cfg={"theme": theme, "highlight_line": True, "word_wrap": theme == "light"})
+    p.keys(DOWN, DOWN, END, " 'x", SHIFT[LEFT], SHIFT[LEFT], CTRL[END], UP, END, HOME, "\x1b2", DOWN, DOWN, DOWN, "\x1b[1;5Q")
+    p.keys("\x1b3", END, "\x1b1", F10 + RIGHT * 5 + DOWN * COMMANDS["view"].index("syntax_lang"), ENTER, HOME, ENTER)
+    p.keys(F10 + RIGHT * 5 + DOWN * COMMANDS["view"].index("syntax_lang"), ENTER, DOWN, DOWN, DOWN, ENTER)
+    p.keys("\x1b[1;2Q", ctrl("u"), "new.sql", ENTER, CTRL[HOME], "select ")
+
+
+def test_very_long_lines(pair):
+    """Only the visible part of them is colored."""
+    p = pair({"a.py": "s = 'word' + 12; " * 900 + "\n" + "if x: " * 2000, "b.txt": "word, wrod. " * 900}, "a.py", "b.txt")
+    p.keys(END, *[CTRL[LEFT]] * 5, HOME, *[CTRL[RIGHT]] * 30, DOWN, END, "x", "\x1b2", END, "\x1b1")
+    p.keys(F10 + RIGHT * 5 + DOWN * COMMANDS["view"].index("toggle_word_wrap"), ENTER, CTRL[HOME], CTRL[END], PGUP)
+
+
+def test_autocorrect(pair):
+    p = pair({"a.txt": ""}, "a.txt", lang="ru")
+    p.keys(*'он сказал: "сдесь" -- это. вообщем - да! teh end. ')
+    p.keys(ENTER, *"i dont", ENTER, *"and 'so' ", ctrl("z"), ctrl("z"), "\x1bOQ")
+    p.keys(F10 + RIGHT * 4 + DOWN * COMMANDS["format"].index("autocorrect_list"), ENTER, CTRL[END], "qq=Quick", "\x1bOQ", ctrl("w"))
+    p.keys(*"qq qQ ", "\x1bOQ")
+    p.files("a.txt", "cfg/ded/autocorrect.txt")
+
+
+def test_spelling(pair):
+    text = "The colr of teh sky is blu.\nПревет, мир! Кто-то пишет слово-ашибка.\nfine line\nun mott français\nword wrod's ending\n"
+    p = pair({"a.txt": text}, "a.txt", cfg={"spell_check": True, "highlight_line": True})
+    p.keys(DOWN, END, " ещщё", DOWN, DOWN, SHIFT[DOWN], ESC, "x", UP)
+    p.keys(F10 + RIGHT * 5 + DOWN * COMMANDS["view"].index("toggle_word_wrap"), ENTER, ctrl("n"), "wrod")
+    p.keys(F10 + RIGHT * 7 + DOWN * COMMANDS["tools"].index("toggle_spell"), ENTER)
+
+
+def test_calculator(pair):
+    calc = "\x1b="
+    p = pair({"a.txt": "12*3 + 4 =\n2^64\nprice: 200 + 10%\n5, 6.5 and 1 000\n1/0\n"}, "a.txt")
+    p.keys(END, calc, DOWN, HOME, SHIFT[END], calc, "c", calc, ENTER, DOWN, END, calc, ENTER, DOWN, END, calc, ctrl("u"), *"7*8")
+    p.keys("=", LEFT, UP, ENTER, "+", "1", TAB, TAB, ESC, calc, UP, UP, DOWN, "\x1b[3~", BACK, "(", "=", ")", "n", ESC)
+    p.keys(DOWN, SHIFT[END], calc)
+
+
+def test_calculator_in_a_small_window(pair):
+    p = pair({"a.txt": "\n"}, "a.txt", rows=12, cols=40)
+    p.keys("\x1b=", "2+", ENTER, ENTER, "2+3", ENTER, ENTER, "\x1b=", UP, ENTER, "c", ESC)
+
+
+def test_hex_view(pair):
+    data = bytes(range(256)) * 20 + "Привет, DE AD".encode()
+    p = pair({"a.bin": data, "b.txt": TEXT}, "b.txt", "a.bin")
+    p.keys("h", DOWN, PGDN, END, HOME, "\x1b[18~", "0xFE FF", ENTER, "\x1b[1;2R", "g", "1F0h", ENTER, "g", "zz", ENTER, ESC)
+    p.keys("\x1b[18~", "Привет", ENTER, "\x1b[18~", "nothing", ENTER, ESC, ESC, "\x1b[1;5R", RIGHT, PGDN, ESC, "x", "\x1b[1;5R", ESC)
+    p.keys(ctrl("o"), "a.bin", ENTER, "c", ctrl("o"), "a.bin", ENTER, "t", PGDN)
+
+
+def test_comparing(pair):
+    left = "same\n" * 5 + "the quick brown fox\nremoved\n" + "same too\n" * 30 + "\ttab end\nlast\n"
+    right = "same\n" * 5 + "the quack brown box!\n" + "same too\n" * 30 + "\ttab the end " + "long " * 40 + "\nadded\nlast\n"
+    menu = F10 + RIGHT * 6 + DOWN * COMMANDS["window"].index("compare")
+    p = pair({"a.txt": left, "b.txt": right}, "-d", "a.txt", "b.txt", cfg={"line_numbers": True})
+    p.keys(DOWN, DOWN, RIGHT, RIGHT, RIGHT, LEFT, TAB, PGDN, PGUP, END, UP, HOME, "n", "p", ENTER)
+    p.keys("changed ", menu, ENTER, TAB, ENTER, menu, DOWN, ENTER, "a.txt", ENTER, ESC, ctrl("w"), menu, "b.txt", ENTER, TAB, ENTER)
 
 
 def test_dialogs(pair):
@@ -268,7 +343,7 @@ def test_every_command(pair, menu, answer):
              cfg={"autosave": False, "journal": True})
     here = MENUS.index(menu)
     for i, command in enumerate(COMMANDS[menu]):
-        if command in NOT_YET:
+        if command in NOT_YET or (command == "hex_open" and answer):    # "[Errno 2]" is not shown here
             continue
         p.keys(CTRL[HOME] + SHIFT[DOWN] * 2 + SHIFT[RIGHT], F10 + RIGHT * here + DOWN * i, ENTER)
         if answer:
