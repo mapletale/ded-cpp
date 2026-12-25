@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.25)
+project(ded VERSION 0.1.0 LANGUAGES C CXX)
+
+option(DED_BUILD_TESTS "Build the tests" ON)
+option(DED_WERROR "Treat warnings as errors" OFF)
+set(DED_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined")
+set(DED_VERSION "${PROJECT_VERSION}-dev")
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(DedDependencies)
+
+# Flags for our own code only
+add_library(ded_options INTERFACE)
+if(MSVC)
+  target_compile_options(ded_options INTERFACE /W4 /utf-8 /permissive- $<$<BOOL:${DED_WERROR}>:/WX>)
+  target_compile_definitions(ded_options INTERFACE UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
+else()
+  target_compile_options(
+    ded_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wnon-virtual-dtor
+                          -fstack-protector-strong $<$<BOOL:${DED_WERROR}>:-Werror>)
+  target_compile_definitions(
+    ded_options INTERFACE $<$<AND:$<NOT:$<CONFIG:Debug>>,$<STREQUAL:${DED_SANITIZE},>>:_FORTIFY_SOURCE=2>)
+endif()
+if(DED_SANITIZE)
+  target_compile_options(ded_options INTERFACE -fsanitize=${DED_SANITIZE} -fno-omit-frame-pointer
+                                               -fno-sanitize-recover=all)
+  target_link_options(ded_options INTERFACE -fsanitize=${DED_SANITIZE})
+endif()
+
+if(WIN32)
+  set(platform_sources src/console_windows.cpp src/file_system_windows.cpp)
+else()
+  set(platform_sources src/console_posix.cpp src/file_system_posix.cpp)
+endif()
+
+add_library(
+  ded_core STATIC
+  src/check.cpp
+  src/crypt.cpp
+  src/encodings.cpp
+  src/file_store.cpp
+  src/text_format.cpp
+  src/unicode.cpp
+  ${platform_sources})
+target_include_directories(ded_core PUBLIC src)
+target_link_libraries(ded_core PUBLIC ded_options PRIVATE ded::sodium ded::utf8proc Threads::Threads)
+if(WIN32)
+  target_link_libraries(ded_core PRIVATE advapi32)
+endif()
+
+add_executable(ded src/main.cpp)
+target_link_libraries(ded PRIVATE ded_core)
+target_compile_definitions(ded PRIVATE DED_VERSION="${DED_VERSION}")
+install(TARGETS ded RUNTIME DESTINATION bin)
+
+if(DED_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()

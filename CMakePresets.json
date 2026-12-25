@@ -1,0 +1,47 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "system",
+      "displayName": "Libraries of the system",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "DED_WERROR": "ON" }
+    },
+    {
+      "name": "system-sanitize",
+      "inherits": "system",
+      "displayName": "Libraries of the system, memory checks",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "DED_SANITIZE": "address,undefined" }
+    },
+    {
+      "name": "vcpkg",
+      "inherits": "system",
+      "displayName": "Libraries from vcpkg",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "VCPKG_MANIFEST_FEATURES": "tests" }
+    },
+    {
+      "name": "vcpkg-sanitize",
+      "inherits": "vcpkg",
+      "displayName": "Libraries from vcpkg, memory checks",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "DED_SANITIZE": "address,undefined" }
+    },
+    {
+      "name": "vcpkg-windows",
+      "inherits": "vcpkg",
+      "displayName": "Windows: one program without other files",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "system", "configurePreset": "system" },
+    { "name": "system-sanitize", "configurePreset": "system-sanitize" },
+    { "name": "vcpkg", "configurePreset": "vcpkg" },
+    { "name": "vcpkg-sanitize", "configurePreset": "vcpkg-sanitize" },
+    { "name": "vcpkg-windows", "configurePreset": "vcpkg-windows" }
+  ]
+}
