@@ -18,7 +18,7 @@ include(DedDependencies)
 add_library(ded_options INTERFACE)
 if(MSVC)
   target_compile_options(ded_options INTERFACE /W4 /utf-8 /permissive- $<$<BOOL:${DED_WERROR}>:/WX>)
-  target_compile_definitions(ded_options INTERFACE UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
+  target_compile_definitions(ded_options INTERFACE UNICODE _UNICODE NOMINMAX _CRT_SECURE_NO_WARNINGS)
 else()
   target_compile_options(
     ded_options INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Wnon-virtual-dtor
@@ -34,9 +34,10 @@ endif()
 
 if(WIN32)
   set(platform_sources src/clipboard_windows.cpp src/console_windows.cpp src/file_system_windows.cpp
-                       src/terminal_windows.cpp)
+                       src/shared_file_windows.cpp src/sysinfo_windows.cpp src/terminal_windows.cpp)
 else()
-  set(platform_sources src/clipboard_posix.cpp src/console_posix.cpp src/file_system_posix.cpp src/terminal_posix.cpp)
+  set(platform_sources src/clipboard_posix.cpp src/console_posix.cpp src/file_system_posix.cpp
+                       src/shared_file_posix.cpp src/sysinfo_posix.cpp src/terminal_posix.cpp)
 endif()
 
 add_library(
@@ -46,25 +47,44 @@ add_library(
   src/cells.cpp
   src/check.cpp
   src/clipboard.cpp
+  src/config.cpp
   src/crypt.cpp
   src/document.cpp
   src/document_text.cpp
+  src/editor.cpp
+  src/editor_commands.cpp
+  src/editor_draw.cpp
+  src/editor_files.cpp
+  src/editor_menu.cpp
+  src/editor_recovery.cpp
   src/encodings.cpp
+  src/file_dialog.cpp
   src/file_store.cpp
+  src/help.cpp
+  src/i18n.cpp
   src/input.cpp
+  src/journal.cpp
+  src/json.cpp
   src/layout.cpp
+  src/line_edit.cpp
   src/line_view.cpp
   src/outline.cpp
+  src/paths.cpp
   src/pattern.cpp
+  src/recovery.cpp
   src/screen.cpp
+  src/sha1.cpp
   src/terminal.cpp
+  src/sysinfo.cpp
   src/text_format.cpp
   src/textutil.cpp
   src/themes.cpp
   src/trash.cpp
+  src/ui.cpp
   src/unicode.cpp
   ${platform_sources})
 target_include_directories(ded_core PUBLIC src)
+target_compile_definitions(ded_core PUBLIC DED_VERSION="${DED_VERSION}")
 target_link_libraries(ded_core PUBLIC ded_options PRIVATE ded::sodium ded::utf8proc ded::pcre2 Threads::Threads)
 if(WIN32)
   target_link_libraries(ded_core PRIVATE advapi32 user32)
@@ -72,7 +92,7 @@ endif()
 
 add_executable(ded src/main.cpp)
 target_link_libraries(ded PRIVATE ded_core)
-target_compile_definitions(ded PRIVATE DED_VERSION="${DED_VERSION}")
+
 install(TARGETS ded RUNTIME DESTINATION bin)
 
 if(DED_BUILD_TESTS)

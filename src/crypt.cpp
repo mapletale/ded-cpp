@@ -240,8 +240,8 @@ std::string about(bool armored, int work) {
 }
 
 std::string damaged_text(size_t size) {
-    std::string text = tr("The file is damaged or cut off. Undamaged text at its start: %d bytes.");
-    return text.replace(text.find("%d"), 2, std::to_string(size));
+    return unicode::to_utf8(
+        say("The file is damaged or cut off. Undamaged text at its start: %d bytes.", size));
 }
 
 }  // namespace

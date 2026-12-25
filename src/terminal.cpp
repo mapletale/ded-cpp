@@ -78,9 +78,12 @@ Bytes cursor_sequence(const TerminalKind& kind, CursorShape shape) {
 
 std::optional<Event> Keyboard::read(milliseconds timeout) {
     std::optional<Event> event;
-    if (!macro_.empty()) {
-        event = std::move(macro_.front());
-        macro_.pop_front();
+    if (playing()) {
+        event = macro_[next_++];
+        if (next_ == macro_.size()) {
+            next_ = 0;
+            --left_;
+        }
         return event;
     }
     if (!waiting_.empty()) {
@@ -127,8 +130,10 @@ std::optional<Event> Keyboard::read_terminal(milliseconds timeout) {
     }
 }
 
-void Keyboard::play(const std::deque<Event>& events) {
-    macro_.insert(macro_.end(), events.begin(), events.end());
+void Keyboard::play(const std::vector<Event>& events, int times) {
+    macro_ = events;
+    next_ = 0;
+    left_ = times;
 }
 
 bool Keyboard::interrupted() {

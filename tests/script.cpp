@@ -82,7 +82,7 @@ using Command = std::function<Json(Document&, const Json& arguments)>;
 template <typename Function>
 Command simple(Function function) {
     return [function](Document& d, const Json&) {
-        (d.*function)();
+        std::invoke(function, d);
         return Json();
     };
 }
@@ -102,7 +102,7 @@ const std::map<std::string, Command>& commands() {
         {"select_all", simple(&D::select_all)},
         {"select_word", simple(&D::select_word)},
         {"select_line", simple(&D::select_line)},
-        {"erase_selection", simple(&D::erase_selection)},
+        {"erase_selection", simple([](D& d) { d.erase_selection(); })},
         {"newline", simple(&D::newline)},
         {"tab", simple(&D::tab)},
         {"backspace", simple(&D::backspace)},

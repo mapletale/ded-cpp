@@ -10,7 +10,7 @@ import pytest
 
 if sys.platform == "win32":
     pytest.skip("see test_terminal_windows.py", allow_module_level=True)
-pyte = pytest.importorskip("pyte")
+import pyte  # noqa: E402
 # The child calls exec at once, so the threads of the parent do not matter
 pytestmark = pytest.mark.filterwarnings("ignore:.*fork.*:DeprecationWarning")
 
@@ -42,6 +42,7 @@ class Term:
             command = command or [TOOL]
             os.execve(command[0], command, environment)
         self.fd, self.slave = master, slave
+        os.set_blocking(master, False)
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         self.raw = b""
@@ -54,11 +55,22 @@ class Term:
                 data = os.read(self.fd, 65536)
                 self.raw += data
                 self.stream.feed(data)
-            elif time.time() >= end:
+                if data:
+                    continue
+            if time.time() >= end:
                 return self
 
     def keys(self, data):
-        os.write(self.fd, data if isinstance(data, bytes) else data.encode())
+        data = data if isinstance(data, bytes) else data.encode()
+        end = time.time() + 60
+        while data:                 # reading meanwhile, or both sides may wait for each other
+            assert time.time() < end, "the program does not read:\n" + self.text()
+            if select.select([], [self.fd], [], 0.02)[1]:
+                try:
+                    data = data[os.write(self.fd, data[:1000]):]
+                except BlockingIOError:
+                    pass
+            self.pump()
         return self
 
     def text(self):
@@ -91,10 +103,12 @@ class Term:
     def close(self):
         if self.status is None:
             os.kill(self.pid, signal.SIGKILL)
-            os.waitpid(self.pid, 0)
+        # First of all: on macOS a process does not end until the terminal has taken what it has written
         for fd in (self.fd, self.slave):
             if fd is not None:
                 os.close(fd)
+        if self.status is None:
+            os.waitpid(self.pid, 0)
 
 
 @pytest.fixture
@@ -110,7 +124,8 @@ def term():
 
 
 def check_restored(t):
-    assert termios.tcgetattr(t.slave) == t.before
+    if sys.platform != "darwin":    # there the terminal is gone together with the first process of its session
+        assert termios.tcgetattr(t.slave) == t.before
     left = t.raw[t.raw.rindex(b"\x1b[?1000l"):]
     for command in (b"\x1b[?2004l", b"\x1b[?7h", b"\x1b[?25h", b"\x1b[0m", b"\x1b[0 q"):
         assert command in left
@@ -187,6 +202,20 @@ def test_a_crash_leaves_a_usable_terminal(term):
     t.keys("\x18")
     assert os.WTERMSIG(t.wait()) == signal.SIGABRT
     check_restored(t)
+
+
+@pytest.mark.parametrize("key", ["\x11", "\x18"])
+def test_the_shell_gets_its_terminal_back(term, tmp_path, key):
+    """The program is started from a shell and ends by itself or crashes."""
+    t = term(command=["/bin/sh", "-c", 'stty -g > "$1/before"; "$2"; stty -g > "$1/after"', "sh", str(tmp_path), TOOL])
+    t.wait_for("ready")
+    assert (tmp_path / "before").read_text().strip()
+    t.keys(key)
+    t.wait()
+    before, after = ((tmp_path / name).read_text() for name in ("before", "after"))
+    if sys.platform == "darwin":    # the kernel sets PENDIN by itself: it will look at the unread input again
+        after = re.sub("lflag=([0-9a-f]+)", lambda m: "lflag=%x" % (int(m[1], 16) & ~0x20000000), after)
+    assert after == before
 
 
 def test_stopped_and_continued(term):

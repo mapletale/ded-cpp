@@ -91,6 +91,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; bin=$(cygpath -m "$bin"); fi
           cd tests/interop
           DED="$bin/ded$suffix" DED_TESTTOOL="$bin/tests/ded_testtool$suffix" python -m pytest -q -n auto
+      - name: Tests of the whole program in a terminal
+        if: runner.os != 'Windows'
+        run: |
+          cd tests/editor
+          DED="$GITHUB_WORKSPACE/build/${{ matrix.preset }}/ded" python -m pytest -q -n auto
       - name: The program needs no other files
         if: matrix.preset != 'vcpkg-sanitize'
         run: |

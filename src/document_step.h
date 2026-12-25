@@ -1,4 +1,5 @@
-// One step of undo: everything edited while it exists is undone together.
+// One step of undo: everything edited while it exists is undone together. A step inside another one is
+// a part of it.
 #pragma once
 
 #include "document.h"
@@ -15,6 +16,7 @@ class Document::Step {
   private:
     Document& document_;
     uint64_t edits_;
+    bool inner_;
 };
 
 }  // namespace ded

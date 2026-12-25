@@ -229,7 +229,7 @@ TEST_CASE("macros") {
     Keyboard keys(terminal);
     std::string recorded;
     keys.on_event = [&](const Event& event) { recorded += shown(event) + " "; };
-    std::deque<Event> macro(3);
+    std::vector<Event> macro(3);
     macro[0].key = "1";
     macro[1].key = "2";
     macro[2].key = "3";
