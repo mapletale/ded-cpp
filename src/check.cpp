@@ -4,19 +4,20 @@
 #include "crypt.h"
 #include "file_store.h"
 #include "i18n.h"
+#include "paths.h"
+#include "unicode.h"
 
 namespace ded {
 namespace {
 
-std::string put_in(std::string text, const std::string& what, const std::string& value) {
-    return text.replace(text.find(what), what.size(), value);
+std::string print(const Text& text) {
+    return unicode::to_utf8(text);
 }
 
 }  // namespace
 
 std::string to_display(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
-    return {text.begin(), text.end()};
+    return unicode::to_utf8(paths::to_text(path));
 }
 
 CheckResult check_file(const std::filesystem::path& path, const AskPassword& ask) {
@@ -36,8 +37,7 @@ CheckResult check_file(const std::filesystem::path& path, const AskPassword& ask
             return {false, tr("not checked")};
         }
         const size_t size = crypt::unlock(data, ByteView(*password)).plain.size();
-        return {true,
-                put_in(put_in(tr("OK, %d bytes of text (%s)"), "%d", std::to_string(size)), "%s", about)};
+        return {true, print(say("OK, %d bytes of text (%s)", size, about))};
     } catch (const crypt::Error& error) {
         return {false, std::string(error.what()) + " [" + crypt::to_string(error.problem) + "]"};
     }
@@ -46,8 +46,8 @@ CheckResult check_file(const std::filesystem::path& path, const AskPassword& ask
 int check_files(const std::vector<std::filesystem::path>& paths) {
     std::string last;
     const AskPassword ask = [&last](const std::string& about) -> std::optional<std::string> {
-        const char* question = last.empty() ? tr("Password (%s): ") : tr("Password (%s), Enter - the same: ");
-        std::optional<std::string> typed = console::ask_password(put_in(question, "%s", about));
+        const char* question = last.empty() ? N_("Password (%s): ") : N_("Password (%s), Enter - the same: ");
+        std::optional<std::string> typed = console::ask_password(print(say(question, about)));
         if (typed && typed->empty()) {
             return last;
         }

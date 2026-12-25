@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "input.h"
 #include "screen.h"
@@ -69,11 +70,11 @@ class Keyboard {
     std::optional<Event> read(std::chrono::milliseconds timeout = std::chrono::milliseconds(-1));
 
     // Keys pressed while a macro plays wait for its end.
-    void play(const std::deque<Event>& events);
-    bool playing() const { return !macro_.empty(); }
+    void play(const std::vector<Event>& events, int times = 1);
+    bool playing() const { return !macro_.empty() && left_ > 0; }
     // Was Esc pressed while a macro plays?
     bool interrupted();
-    void stop_macro() { macro_.clear(); }
+    void stop_macro() { left_ = 0; }
 
     // Gets every key and paste that was read; for recording a macro.
     std::function<void(const Event&)> on_event;
@@ -83,7 +84,9 @@ class Keyboard {
 
     Terminal& terminal_;
     InputParser parser_;
-    std::deque<Event> macro_;
+    std::vector<Event> macro_;
+    size_t next_ = 0;  // in the macro
+    int left_ = 0;     // how many times it still plays, with this one
     std::deque<Event> waiting_;
 };
 

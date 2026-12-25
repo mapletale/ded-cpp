@@ -23,7 +23,11 @@ Text spaces(Index count) {
 
 // ================================================================ steps of undo
 Document::Step::Step(Document& document, EditKind kind)
-    : document_(document), edits_(document.buffer.edit_count()) {
+    : document_(document), edits_(document.buffer.edit_count()), inner_(document.in_step_) {
+    if (inner_) {
+        return;
+    }
+    document.in_step_ = true;
     if (document.anchor_ && !document.has_selection()) {
         document.clear_selection();
     }
@@ -43,6 +47,10 @@ Document::Step::~Step() {
     if (d.anchor_) {
         d.anchor_ = fit(*d.anchor_);
     }
+    if (inner_) {
+        return;
+    }
+    d.in_step_ = false;
     d.buffer.end(d.cursor_);
     if (d.buffer.edit_count() != edits_) {
         d.remember_spot();
@@ -613,9 +621,9 @@ void Document::remove_rows(const std::vector<Index>& rows) {
     }
 }
 
-void Document::erase_selection() {
+void Document::erase_selection(bool to_trash) {
     const Step step(*this);
-    remove_selection();
+    remove_selection(to_trash);
 }
 
 // ================================================================ typing
@@ -624,6 +632,24 @@ void Document::insert_text(TextView text, EditKind kind) {
     remove_selection();
     cursor_ = buffer.insert(cursor_, text);
     remember_column();
+}
+
+void Document::insert_lines(TextView lines) {
+    const Step step(*this, EditKind::paste);
+    const Index col = cursor_.col;
+    buffer.insert({cursor_.row, 0}, lines);
+    set_cursor({cursor_.row + std::count(lines.begin(), lines.end(), U'\n'), col});
+}
+
+void Document::replace_range(Position from, Position to, TextView text) {
+    const Step step(*this);
+    clear_selection();
+    set_cursor(buffer.replace(from, to, text));
+}
+
+void Document::in_one_step(const std::function<void()>& edits) {
+    const Step step(*this);
+    edits();
 }
 
 void Document::type(char32_t ch) {

@@ -52,6 +52,11 @@ class Buffer {
     std::optional<Position> redo();
 
     bool modified() const { return state_id() != saved_id_; }
+    void mark_unsaved() { saved_id_ = kNever; }  // for example, another encoding was chosen
+    void mark_saved() {
+        close_group();
+        saved_id_ = state_id();
+    }
     // Changes with every step of undo; the same number is the same text.
     uint64_t state_id() const { return undo_.empty() ? oldest_id_ : undo_.back().id; }
     uint64_t edit_count() const { return edits_; }
@@ -121,6 +126,7 @@ class Buffer {
     Position apply_insert(Position at, TextView text);
     void apply_erase(Position a, Position b);
 
+    static constexpr uint64_t kNever = static_cast<uint64_t>(-1);
     std::vector<Text> lines_{Text()};
     std::deque<Group> undo_;
     std::vector<Group> redo_;

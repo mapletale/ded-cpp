@@ -2,6 +2,7 @@
 // screen.
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -90,6 +91,10 @@ class Document {
     void type(char32_t ch);
     void insert_text(TextView text, EditKind kind = EditKind::paste);
     void paste_column(TextView text);
+    void insert_lines(TextView lines);  // whole lines, above the current one
+    void replace_range(Position from, Position to, TextView text);
+    // Everything done in the function is undone together.
+    void in_one_step(const std::function<void()>& edits);
     void newline();
     void tab();
     void backspace();
@@ -97,7 +102,7 @@ class Document {
     void erase_word_left();
     void erase_word_right();
     void erase_to_line_end();
-    void erase_selection();
+    void erase_selection(bool to_trash = true);
     // The last key would have joined lines with hidden ones between them, so it did nothing.
     bool blocked() const { return blocked_; }
 
@@ -143,6 +148,7 @@ class Document {
     void reveal();  // a jump may land on a hidden line: show it
     outline::Style outline_style = outline::Style::prose;
     FoldResult toggle_fold();
+    bool unfold(Index row);  // open the section folded under the row
     Index fold_all();
     void unfold_all() { buffer.folds.reset(); }
     bool is_folded(Index row) const;
@@ -167,7 +173,6 @@ class Document {
     std::pair<Index, Index> shown_ends() const;
     void snap();
     void drop_empty_folds();
-    bool unfold(Index row);
     std::pair<Index, Index> selected_unit() const;
     textutil::Range columns(Index row, Index x1, Index x2) const;
     bool remove_selection(bool to_trash = true);
@@ -192,6 +197,7 @@ class Document {
     Index anchor_x_ = 0;
     bool column_ = false;
     bool blocked_ = false;
+    bool in_step_ = false;
     struct Drawn {
         Position at;
         char32_t character;
