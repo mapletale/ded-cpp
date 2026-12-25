@@ -45,6 +45,20 @@ TEST_CASE("columns on the screen") {
     CHECK(x_to_col(line, -1, 4) == 0);
 }
 
+TEST_CASE("the column of a line that is measured in parts") {
+    const Text line = U"a\tж日本\u0301\t\t語 e\u0301\x7F\u00AD\u0483ю\U0001F600\tz";
+    for (const int tab : {1, 4, 8}) {
+        for (Index i = 0; i <= std::ssize(line); ++i) {
+            const TextView view = line;
+            const auto at = static_cast<size_t>(i);
+            const Index x = textutil::col_to_x(line, i, tab);
+            CHECK(textutil::column_after(view.substr(0, at), 0, tab) == x);
+            CHECK(textutil::column_after(view.substr(at), x, tab) ==
+                  textutil::col_to_x(line, std::ssize(line), tab));
+        }
+    }
+}
+
 TEST_CASE("wrapping by words") {
     CHECK(wrap_points(U"один два три четыре", 10, 4) == std::vector<Index>{0, 9});
     CHECK(wrap_points(Text(25, U'x'), 10, 4) == std::vector<Index>{0, 10, 20});
