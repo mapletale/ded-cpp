@@ -107,7 +107,8 @@ class Pair:
         self.status, self.changed = None, 0
         for name, command in (("1", [os.environ["DED"]]), ("2", ORIGINAL)):
             folder = tmp_path / name / "a/b/c/d/e/f/g/h" / "folder"
-            folder.mkdir(parents=True)
+            for made in ("data", "state"):      # or one of the programs may be the first to make them
+                (folder / made).mkdir(parents=True)
             for file, data in (files or {}).items():
                 (folder / file).write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
                 os.utime(folder / file, (1700000000, 1700000000))
