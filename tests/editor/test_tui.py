@@ -29,7 +29,31 @@ LEFT, RIGHT = "\x1b[D", "\x1b[C"
 
 
 class Screen(pyte.Screen):
-    """pyte does not know the commands that scroll the text (SU and SD)."""
+    """pyte does not know the commands that scroll the text (SU and SD), jump over tabs (CHT and CBT)
+    and repeat a character (REP). It depends on the version of curses which of them the original uses."""
+
+    last = " "
+
+    def draw(self, data):
+        self.last = data[-1:] or self.last
+        super().draw(data)
+
+    def restore_cursor(self):
+        """pyte moves the cursor into the part of the screen that scrolls."""
+        margins, self.margins = self.margins, None
+        super().restore_cursor()
+        self.margins = margins
+
+    def repeat(self, n=1):
+        self.draw(self.last * (n or 1))
+
+    def tabs_forward(self, n=1):
+        for _i in range(n or 1):
+            self.tab()
+
+    def tabs_back(self, n=1):
+        for _i in range(n or 1):
+            self.cursor.x = max((x for x in self.tabstops if x < self.cursor.x), default=0)
 
     def _scroll(self, n, line, move):
         x, y = self.cursor.x, self.cursor.y
@@ -46,8 +70,8 @@ class Screen(pyte.Screen):
 
 
 class Stream(pyte.ByteStream):
-    csi = dict(pyte.ByteStream.csi, S="scroll_up", T="scroll_down")
-    events = pyte.ByteStream.events | {"scroll_up", "scroll_down"}
+    csi = dict(pyte.ByteStream.csi, S="scroll_up", T="scroll_down", I="tabs_forward", Z="tabs_back", b="repeat")
+    events = pyte.ByteStream.events | {"scroll_up", "scroll_down", "tabs_forward", "tabs_back", "repeat"}
 
 
 class Term:
