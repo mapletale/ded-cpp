@@ -289,16 +289,17 @@ void Document::snap() {
 }
 
 void Document::reveal() {
-    const Rows* rows = hidden();
-    if (rows == nullptr || (*rows)[cursor_.row] == 0) {
-        return;
-    }
+    const auto show = [this](auto& hiding) {
+        if (hiding.rows[static_cast<size_t>(cursor_.row)] != 0) {
+            hiding.reveal(cursor_.row);
+            drop_empty_folds();
+        }
+    };
     if (buffer.filter) {
-        buffer.filter->reveal(cursor_.row);
-    } else {
-        buffer.folds->reveal(cursor_.row);
+        show(*buffer.filter);
+    } else if (buffer.folds) {
+        show(*buffer.folds);
     }
-    drop_empty_folds();
 }
 
 Index Document::filter_lines(const Pattern& pattern, bool without) {
