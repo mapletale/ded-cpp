@@ -3,8 +3,9 @@ project(ded VERSION 0.1.0 LANGUAGES C CXX)
 
 option(DED_BUILD_TESTS "Build the tests" ON)
 option(DED_WERROR "Treat warnings as errors" OFF)
+option(DED_STANDALONE "Do not need the C++ library of the compiler where the program runs" OFF)
 set(DED_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined")
-set(DED_VERSION "${PROJECT_VERSION}-dev")
+set(DED_VERSION "${PROJECT_VERSION}")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -128,8 +129,15 @@ endif()
 
 add_executable(ded src/main.cpp)
 target_link_libraries(ded PRIVATE ded_core)
+if(WIN32)
+  configure_file(src/ded.rc.in ded.rc @ONLY)
+  target_sources(ded PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/ded.rc" src/ded.manifest)
+endif()
+if(DED_STANDALONE AND NOT WIN32 AND NOT APPLE)
+  target_link_options(ded PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 
-install(TARGETS ded RUNTIME DESTINATION bin)
+include(cmake/Package.cmake)
 
 if(DED_BUILD_TESTS)
   enable_testing()

@@ -1,0 +1,71 @@
+name: release
+
+# Publishes the version from CMakeLists.txt. Started by hand: Actions -> release -> Run workflow.
+# All the tests run first, and the published packages are the ones they have tested.
+# A version can be published only once: raise it in CMakeLists.txt and vcpkg.json before the next release.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^project(ded VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          test -n "$version"
+          test "$version" = "$(jq -r '."version-string"' vcpkg.json)"
+          test -f "docs/releases/$version.md"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error::version $version is already published"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [version, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd packages
+          test "$(ls ded-*-linux-x64.tar.gz ded-*-linux-arm64.tar.gz ded-*-macos-x64.tar.gz ded-*-macos-arm64.tar.gz ded-*-windows-x64.zip | wc -l)" = 5
+          sha256sum ded-* | tee SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: packages/ded-*
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" packages/* --target "$GITHUB_SHA" --title "ded $VERSION" \
+            --notes-file "docs/releases/$VERSION.md"

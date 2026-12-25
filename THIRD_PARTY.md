@@ -11,4 +11,5 @@
 | Russian dictionary (Alexander Lebedev) | spelling | [BSD-style](dictionaries/ru.LICENSE) |
 | French dictionary (Grammalecte) | spelling | [MPL-2.0](dictionaries/fr.LICENSE) |
 
+The full texts of the licenses of the libraries are in the folder `licenses` of every package.
 The sources of Hunspell are not changed; they are at <https://github.com/hunspell/hunspell>.
