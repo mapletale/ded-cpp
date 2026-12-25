@@ -33,33 +33,41 @@ if(DED_SANITIZE)
 endif()
 
 if(WIN32)
-  set(platform_sources src/console_windows.cpp src/file_system_windows.cpp)
+  set(platform_sources src/clipboard_windows.cpp src/console_windows.cpp src/file_system_windows.cpp
+                       src/terminal_windows.cpp)
 else()
-  set(platform_sources src/console_posix.cpp src/file_system_posix.cpp)
+  set(platform_sources src/clipboard_posix.cpp src/console_posix.cpp src/file_system_posix.cpp src/terminal_posix.cpp)
 endif()
 
 add_library(
   ded_core STATIC
   src/boxdraw.cpp
   src/buffer.cpp
+  src/cells.cpp
   src/check.cpp
+  src/clipboard.cpp
   src/crypt.cpp
   src/document.cpp
   src/document_text.cpp
   src/encodings.cpp
   src/file_store.cpp
+  src/input.cpp
+  src/layout.cpp
   src/line_view.cpp
   src/outline.cpp
   src/pattern.cpp
+  src/screen.cpp
+  src/terminal.cpp
   src/text_format.cpp
   src/textutil.cpp
+  src/themes.cpp
   src/trash.cpp
   src/unicode.cpp
   ${platform_sources})
 target_include_directories(ded_core PUBLIC src)
 target_link_libraries(ded_core PUBLIC ded_options PRIVATE ded::sodium ded::utf8proc ded::pcre2 Threads::Threads)
 if(WIN32)
-  target_link_libraries(ded_core PRIVATE advapi32)
+  target_link_libraries(ded_core PRIVATE advapi32 user32)
 endif()
 
 add_executable(ded src/main.cpp)
