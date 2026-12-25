@@ -295,44 +295,50 @@ std::optional<Event> InputParser::parse() {
     if (pasting_) {
         return parse_paste();
     }
-    if (left().empty()) {
-        return std::nullopt;
+    while (!left().empty()) {
+        if (left()[0] == kEscape) {
+            return parse_escape();
+        }
+        const size_t start = at_;
+        std::optional<Event> event = parse_character();
+        if (event || at_ == start) {
+            return event;
+        }
     }
-    return left()[0] == kEscape ? parse_escape() : parse_character();
+    return std::nullopt;
 }
 
+// Nothing: the character has not arrived in full, or a byte that is not a part of one was skipped.
 std::optional<Event> InputParser::parse_character() {
-    while (!left().empty()) {
-        const ByteView data = left();
-        const char first = data[0];
-        const auto byte = static_cast<unsigned char>(first);
-        if (byte < 0x80) {
-            ++at_;
-            if (byte == 0x08 && ctrl_backspace_) {
-                return named("C-Backspace");
-            }
-            if (const char* name = named_character(byte)) {
-                return named(name);
-            }
-            if (byte == 0) {
-                return named("C-Space");
-            }
-            if (byte < 0x20) {
-                return named(std::string("C-") + static_cast<char>(byte < 0x1B ? byte + 0x60 : byte + 0x40));
-            }
-            return typed(byte);
+    const ByteView data = left();
+    const char first = data[0];
+    const auto byte = static_cast<unsigned char>(first);
+    if (byte < 0x80) {
+        ++at_;
+        if (byte == 0x08 && ctrl_backspace_) {
+            return named("C-Backspace");
         }
-        const size_t size = character_size(first);
-        if (data.size() < size && !final_ && size > 1) {
-            return std::nullopt;
+        if (const char* name = named_character(byte)) {
+            return named(name);
         }
-        const Text text = unicode::from_utf8(data.substr(0, size));
-        if (text.size() == 1 && size > 1 && data.size() >= size) {
-            at_ += size;
-            return typed(text[0]);
+        if (byte == 0) {
+            return named("C-Space");
         }
-        ++at_;  // not UTF-8: nothing that could be typed
+        if (byte < 0x20) {
+            return named(std::string("C-") + static_cast<char>(byte < 0x1B ? byte + 0x60 : byte + 0x40));
+        }
+        return typed(byte);
     }
+    const size_t size = character_size(first);
+    if (data.size() < size && !final_ && size > 1) {
+        return std::nullopt;
+    }
+    const Text text = unicode::from_utf8(data.substr(0, size));
+    if (text.size() == 1 && size > 1 && data.size() >= size) {
+        at_ += size;
+        return typed(text[0]);
+    }
+    ++at_;  // not UTF-8: nothing that could be typed
     return std::nullopt;
 }
 
@@ -357,7 +363,7 @@ std::optional<Event> InputParser::parse_escape() {
     ++at_;
     std::optional<Event> event = parse_character();
     if (!event) {
-        if (left().empty()) {
+        if (at_ > start + 1) {
             return named("Esc");  // what followed was not a character
         }
         at_ = start;

@@ -71,6 +71,9 @@ const Example kExamples[] = {
     {"\x1b", "Esc"},
     {"\x1b\x1b", "Esc Esc"},
     {"\x1b\x1bx", "Esc M-x"},
+    {"\x87\x1b[A", "Up"},  // a byte that is not UTF-8 must not take the start of the next key with it
+    {"\xD0\x1b[20~a", "F9 a"},
+    {"\x1b\x87\x1b[B", "Esc Down"},
     {"\x1bx\x1bX", "M-x M-S-x"},
     {"\x1bч\x1bЧ", "M-x M-S-x"},  // the same key in the Russian layout
     {"\x1b.\x1bю\x1b-", "M-/ M-. M--"},
