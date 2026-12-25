@@ -95,6 +95,22 @@ cd tests/editor
 DED=$PWD/../../build/system/ded pytest -n auto
 ```
 
+### Long tests
+
+`tests/fuzz` gives endless random input to the parts that read what other programs have made: books, encrypted and
+other files, settings, keys from the terminal, and to the editor itself. It needs Clang:
+
+```
+cmake --preset fuzz && cmake --build --preset fuzz
+python tests/fuzz/run.py build/fuzz --minutes 60
+```
+
+`tests/editor/test_interruptions.py` kills the program at random moments and lets the disk fill up: the text must
+survive. `DED_FUZZ=200` makes 200 sessions, `DED_FUZZ_FIRST=1000` starts with another random number; both work for all
+random sessions.
+
+Actions → long tests does all this every night with other random numbers. What it has found is in its artifacts.
+
 ## Releasing
 
 The version is in `CMakeLists.txt` and `vcpkg.json`, and what is new in it is in `docs/releases/<version>.md`. Then

@@ -15,6 +15,18 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "DED_SANITIZE": "address,undefined" }
     },
     {
+      "name": "fuzz",
+      "inherits": "system",
+      "displayName": "Random input with libFuzzer, needs Clang",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "DED_SANITIZE": "address,undefined",
+        "DED_BUILD_TESTS": "OFF",
+        "DED_FUZZ": "ON"
+      }
+    },
+    {
       "name": "vcpkg",
       "inherits": "system",
       "displayName": "Libraries from vcpkg",
@@ -46,6 +58,7 @@
   "buildPresets": [
     { "name": "system", "configurePreset": "system" },
     { "name": "system-sanitize", "configurePreset": "system-sanitize" },
+    { "name": "fuzz", "configurePreset": "fuzz" },
     { "name": "vcpkg", "configurePreset": "vcpkg" },
     { "name": "vcpkg-sanitize", "configurePreset": "vcpkg-sanitize" },
     { "name": "vcpkg-windows", "configurePreset": "vcpkg-windows" }

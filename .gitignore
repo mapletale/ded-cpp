@@ -9,3 +9,4 @@ compile_commands.json
 CMakeUserPresets.json
 *.ded-recover
 .ded-*
+fuzz-corpus/

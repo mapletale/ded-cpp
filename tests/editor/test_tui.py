@@ -98,6 +98,7 @@ class Term:
             # Before the program starts, or it may see another size first
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
             os.chdir(str(tmp_path))
+            signal.signal(signal.SIGHUP, signal.SIG_DFL)    # "nohup pytest" ignores it, and so would ded
             self.execute(args, env)
         self.screen = Screen(cols, rows)
         self.stream = Stream(self.screen)
@@ -194,7 +195,7 @@ class Term:
         end = time.time() + 20
         while self.exited is None and time.time() < end:
             self.pump(0.02)
-        assert self.exited is not None, "still running"
+        assert self.exited is not None, "still running:\n" + self.text()
 
     def quit(self):
         if self.exited is None:

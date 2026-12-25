@@ -1,0 +1,95 @@
+name: long tests
+
+# Hours of random input and random sessions, every night with other random numbers. See "Long tests" in README.md.
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes of random input
+        default: "60"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-tests
+  cancel-in-progress: false
+
+env:
+  PACKAGES: ninja-build pkg-config libsodium-dev libutf8proc-dev libpcre2-dev libhunspell-dev zlib1g-dev doctest-dev nlohmann-json3-dev
+
+jobs:
+  fuzz:
+    name: Random input
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy $PACKAGES clang-18 libclang-rt-18-dev
+      - name: Build
+        run: |
+          cmake --preset fuzz -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          cmake --build --preset fuzz
+      - name: Inputs of the last nights
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: corpus
+          key: fuzz-${{ github.run_id }}
+          restore-keys: fuzz-
+      - name: Random input
+        env:
+          MINUTES: ${{ inputs.minutes || '60' }}
+        run: |
+          rm -rf corpus/found
+          python3 tests/fuzz/run.py build/fuzz --minutes "$MINUTES" --corpus corpus
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: found
+          path: |
+            corpus/found
+            corpus/*.log
+
+  sessions:
+    name: Random sessions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy $PACKAGES age
+          python -m pip install -q -r tests/interop/requirements.txt
+      - name: Build with memory checks
+        run: |
+          cmake --preset system-sanitize
+          cmake --build --preset system-sanitize
+          echo "DED=$PWD/build/system-sanitize/ded" >> "$GITHUB_ENV"
+          echo "DED_TESTTOOL=$PWD/build/system-sanitize/tests/ded_testtool" >> "$GITHUB_ENV"
+          # Every night has its own numbers; the step summary says them, to repeat a night by hand
+          echo "DED_FUZZ_FIRST=$((GITHUB_RUN_NUMBER * 100000))" >> "$GITHUB_ENV"
+          echo "The first random number is $((GITHUB_RUN_NUMBER * 100000))" >> "$GITHUB_STEP_SUMMARY"
+      - name: The same edits in the original ded
+        run: |
+          cd tests/interop
+          DED_FUZZ=3000 python -m pytest -q -n auto test_document.py
+          DED_FUZZ=20000 python -m pytest -q -n auto test_books.py test_tools.py
+      - name: The same keys in the original ded
+        if: success() || failure()
+        run: |
+          cd tests/editor
+          DED_FUZZ=200 python -m pytest -q -n auto test_same.py -k random
+      - name: Stopped at random moments
+        if: success() || failure()
+        run: |
+          cd tests/editor
+          DED_FUZZ=150 python -m pytest -q -n auto test_interruptions.py
