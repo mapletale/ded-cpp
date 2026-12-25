@@ -1,8 +1,21 @@
 find_package(doctest CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
-add_executable(ded_tests main.cpp test_buffer.cpp test_check.cpp test_crypt.cpp test_document.cpp test_encodings.cpp test_file_store.cpp
-                         test_text_format.cpp test_textutil.cpp test_unicode.cpp)
+add_executable(
+  ded_tests
+  main.cpp
+  test_buffer.cpp
+  test_check.cpp
+  test_clipboard.cpp
+  test_crypt.cpp
+  test_document.cpp
+  test_encodings.cpp
+  test_file_store.cpp
+  test_input.cpp
+  test_screen.cpp
+  test_text_format.cpp
+  test_textutil.cpp
+  test_unicode.cpp)
 target_link_libraries(ded_tests PRIVATE ded_core doctest::doctest)
 if(NOT WIN32)
   target_sources(ded_tests PRIVATE test_killed.cpp)
@@ -16,3 +29,7 @@ endif()
 # Lets the Python tests in tests/interop call the code directly
 add_executable(ded_testtool script.cpp testtool.cpp)
 target_link_libraries(ded_testtool PRIVATE ded_core nlohmann_json::nlohmann_json)
+
+# Shows what comes from the terminal, for tests/interop/test_terminal*.py
+add_executable(ded_termtool termtool.cpp)
+target_link_libraries(ded_termtool PRIVATE ded_core)

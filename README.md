@@ -11,6 +11,8 @@ The rewrite is in progress. The editor itself is not here yet; what works is the
   Python version
 - all editing commands: selections and column blocks, undo, search with regular expressions, formatting, folding,
   the line filter, line drawing
+- the terminal: keys with any modifiers in any keyboard layout, the mouse, pastes, windows of any size, color themes,
+  the clipboard of the system; no curses library and no database of terminals
 
 ```sh
 ded --check diary.txt    # check that an encrypted file can be read in full

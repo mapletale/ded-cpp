@@ -6,7 +6,9 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
+#include "cells.h"
 #include "document.h"
+#include "themes.h"
 #include "unicode.h"
 
 using namespace ded;
@@ -257,6 +259,33 @@ Bytes run_functions(ByteView json) {
                 col.push_back(textutil::x_to_col(text, i, tab_width));
             }
             out.push_back({x, col});
+        } else if (name == "cells") {
+            Json cells = Json::array();
+            for_each_cell(text_of(a.at(0)), 0, 0, a.at(1), a.at(2), [&](const CellPiece& piece) {
+                cells.push_back(
+                    {piece.index, piece.x, piece.width, json_of(piece.text), static_cast<int>(piece.look)});
+                return true;
+            });
+            out.push_back(cells);
+        } else if (name == "theme") {
+            Palette palette;
+            palette.apply(a.at(0).get<std::string>(), static_cast<ColorDepth>(a.at(1).get<int>()), a.at(2));
+            const auto style = [](const Style& s) {
+                return Json{s.foreground, s.background, s.bold, s.underline, s.reverse};
+            };
+            Json styles = Json::array();
+            for (int i = 0; i < static_cast<int>(Role::count); ++i) {
+                styles.push_back(style(palette[static_cast<Role>(i)]));
+            }
+            for (int i = 0; i < static_cast<int>(Syntax::count); ++i) {
+                styles.push_back(style(palette.syntax(static_cast<Syntax>(i), false)));
+                styles.push_back(style(palette.syntax(static_cast<Syntax>(i), true)));
+            }
+            const auto& b = palette.border();
+            out.push_back({styles,
+                           json_of(Text{b.top_left, b.top_right, b.bottom_left, b.bottom_right, b.horizontal,
+                                        b.vertical, b.tee_left, b.tee_right}),
+                           palette.tiles(), palette.name()});
         } else if (name == "wrap_points") {
             out.push_back(numbers(textutil::wrap_points(text_of(a.at(0)), a.at(1), a.at(2))));
         } else if (name == "words") {
