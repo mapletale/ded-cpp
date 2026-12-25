@@ -164,6 +164,14 @@ class Term:
         self.pump(0.05)
         return self.exited is None
 
+    def kill(self, number=9):
+        """Kill the program and read what is left: on macOS it does not end before that."""
+        os.kill(self.pid, number)
+        end = time.time() + 20
+        while self.exited is None and time.time() < end:
+            self.pump(0.02)
+        assert self.exited is not None, "still running"
+
     def quit(self):
         if self.exited is None:
             self.keys(ALT_X, wait=0.2)
@@ -176,8 +184,7 @@ class Term:
         while self.exited is None and time.time() < end:
             self.pump(0.1)
         if self.exited is None:
-            os.kill(self.pid, 9)
-            os.waitpid(self.pid, 0)
+            self.kill()
             raise AssertionError("ded did not exit:\n" + self.text())
         os.close(self.fd)
         assert os.WIFEXITED(self.exited) and os.WEXITSTATUS(self.exited) == 0, self.exited
@@ -195,9 +202,8 @@ def term(tmp_path):
     for t in made:
         if t.exited is None:
             try:
-                os.kill(t.pid, 9)
-                os.waitpid(t.pid, 0)
-            except OSError:
+                t.kill()
+            except OSError:         # the test has closed the terminal
                 pass
 
 

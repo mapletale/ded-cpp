@@ -2,7 +2,6 @@
 
 import json
 import os
-import signal
 import sys
 import time
 
@@ -32,13 +31,7 @@ def start(tmp_path):
     yield run
     for t in made:
         if t.exited is None:
-            os.kill(t.pid, signal.SIGKILL)
-            os.waitpid(t.pid, 0)
-
-
-def kill(t):
-    os.kill(t.pid, signal.SIGKILL)
-    _pid, t.exited = os.waitpid(t.pid, 0)
+            t.kill()
 
 
 def wait_for_copy(tmp_path, count=1):
@@ -59,7 +52,7 @@ def test_text_of_a_killed_window(start, tmp_path, first, second):
     t.wait_for("старый текст")
     t.keys("новый ")
     wait_for_copy(tmp_path)
-    kill(t)
+    t.kill()
     t = start(second, f)
     t.wait_for("Restore it?")
     t.answer("y", "новый старый текст")
@@ -76,7 +69,7 @@ def test_untitled_text_of_a_killed_window(start, tmp_path, first, second):
     t.wait_for("Untitled")
     t.keys("без имени \U0001F600")
     wait_for_copy(tmp_path)
-    kill(t)
+    t.kill()
     t = start(second)
     t.wait_for("Restore them?")
     t.answer("y", "без имени")
@@ -99,7 +92,7 @@ def test_encrypted_text_of_a_killed_window(start, tmp_path, first, second):
     t.keys("большая ")
     copies = wait_for_copy(tmp_path)
     assert copies[0].suffix == ".age" and "большая" not in copies[0].read_bytes().decode("latin-1")
-    kill(t)
+    t.kill()
     t = start(second, f)
     t.wait_for("is protected by a password")
     t.keys(PW, ENTER)
