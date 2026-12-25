@@ -500,6 +500,40 @@ std::optional<Screen::Place> Editor::draw_pane(Pane& pane, bool active) {
     return cursor;
 }
 
+// Of very long lines only the visible part is looked at.
+std::vector<syntax::Piece> Editor::colored_words(const OpenText& text, const Text& line, Index begin,
+                                                 Index end) {
+    const bool colors = text.language && config_.syntax;
+    const bool spelling = !text.language && config_.spell_check && speller_;
+    if (!colors && !spelling) {
+        return {};
+    }
+    TextView part = line;
+    Index offset = 0;
+    if (std::ssize(line) > kLongLine) {
+        constexpr Index kAround = 200;
+        offset = std::max<Index>(0, begin - kAround);
+        while (offset > 0 && begin - offset < 2 * kAround &&
+               !unicode::is_space(line[static_cast<size_t>(offset) - 1])) {
+            --offset;
+        }
+        part = part.substr(static_cast<size_t>(offset), static_cast<size_t>(end + kAround - offset));
+    }
+    std::vector<syntax::Piece> out;
+    if (colors) {
+        out = highlighter_.highlight(part, *text.language);
+    } else {
+        for (const textutil::Range& mistake : speller_->mistakes(part)) {
+            out.push_back({mistake.begin, mistake.end, Syntax::error});
+        }
+    }
+    for (syntax::Piece& piece : out) {
+        piece.begin += offset;
+        piece.end += offset;
+    }
+    return out;
+}
+
 void Editor::draw_row(const Pane& pane, const Pane::Row& row, int y, const RowLook& look) {
     Screen& screen = ui_.screen();
     const int cols = screen.size().cols;
@@ -557,6 +591,16 @@ void Editor::draw_row(const Pane& pane, const Pane::Row& row, int y, const RowLo
         start = std::max<Index>(0, textutil::x_to_col(line, left, tab) - 1);
     }
     const Index start_x = config_.word_wrap || start > 0 ? textutil::col_to_x(line, start, tab) : 0;
+    const std::vector<syntax::Piece> words = colored_words(
+        *pane.text, line, start,
+        config_.word_wrap || length <= kLongLine ? row.end : textutil::x_to_col(line, right, tab));
+    auto word = words.begin();
+    const auto color_at = [&](Index i) -> const Style& {
+        while (word != words.end() && word->end <= i) {
+            ++word;
+        }
+        return word != words.end() && word->begin <= i ? ui_.palette().syntax(word->kind, current) : base;
+    };
     Index last_x = left;                   // where the drawn text ends
     std::optional<Index> end_x = start_x;  // where the line ends, if that is on the screen
     // Pieces of one color are drawn together, with the marks over their letters
@@ -603,7 +647,7 @@ void Editor::draw_row(const Pane& pane, const Pane::Row& row, int y, const RowLo
                              : piece.look == CellPiece::Look::emphasis
                                  ? ui_.palette().syntax(Syntax::tag, current)
                              : piece.look == CellPiece::Look::special ? special
-                                                                      : base;
+                                                                      : color_at(piece.index);
         if (x < left) {  // a wide character or a tab is cut by the edge
             add(left, style, Text(static_cast<size_t>(x + width - left), U' '));
         } else if (x + width > right) {

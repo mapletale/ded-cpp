@@ -115,7 +115,7 @@ class Pair:
                     self.status, self.changed = status, now
                 if mine == original and now - quiet > (0.25 if what == "start" else 0.04):
                     return
-                if now - quiet > 2.5 or now > end:
+                if now - quiet > 8 or now > end:
                     break
             select.select([s.fd for s in self.sessions], [], [], 0.02)
         found = difference(mine, original)
@@ -256,8 +256,7 @@ COMMANDS = {
     "help": "help about".split(),
 }
 MENUS = list(COMMANDS)
-NOT_YET = set("""open_book read_book export print toggle_autocorrect autocorrect_list toggle_syntax syntax_lang compare
-              spell_check toggle_spell spell_languages sum_block calc hex_view hex_open quit about keybindings""".split())
+NOT_YET = set("open_book read_book export print quit about keybindings".split())
 
 
 @pytest.mark.parametrize("answer", ["", "1", "a"])

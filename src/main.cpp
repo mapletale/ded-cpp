@@ -27,6 +27,7 @@ struct Option {
 };
 constexpr Option kOptions[] = {
     {"-e, --encoding NAME", ded::N_("file encoding (utf-8, cp1251, koi8-r, cp866 ...)")},
+    {"-d, --diff", ded::N_("compare two files side by side")},
     {"--check", ded::N_("check encrypted files: ask for the password, read everything, change nothing")},
     {"-V, --version", ded::N_("show the version")},
     {"-h, --help", ded::N_("show this help")},
@@ -66,6 +67,8 @@ int run(const std::vector<std::filesystem::path>& arguments) {
         } else if (text == "-V" || text == "--version") {
             ded::console::print_line("ded " DED_VERSION);
             return 0;
+        } else if (text == "-d" || text == "--diff") {
+            options.compare = true;
         } else if (text == "--check") {
             check = true;
         } else if (text == "-e" || text == "--encoding") {
@@ -88,6 +91,9 @@ int run(const std::vector<std::filesystem::path>& arguments) {
     if (check) {
         return options.files.empty() ? usage_error(tr("--check needs a file"))
                                      : ded::check_files(options.files);
+    }
+    if (options.compare && options.files.size() != 2) {
+        return usage_error(tr("--diff needs two files"));
     }
     return ded::run_editor(options);
 }

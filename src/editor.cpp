@@ -184,6 +184,11 @@ Editor::Editor(const EditorOptions& options, Terminal& terminal)
       state_(State::load()),
       settings_(std::make_shared<EditSettings>()) {
     set_language(config_.language);
+    autocorrect_.language = config_.language;
+    autocorrect_.load();
+    if (config_.spell_check) {
+        speller();  // the dictionaries are loaded in the background
+    }
     keyboard_.on_event = [this](const Event& event) {
         if (recording_ && !typing_password_) {
             recording_->push_back(event);
@@ -452,7 +457,7 @@ void Editor::handle(const Event& event) {
             doc().type(event.character);
             doc().overwrite = before;
         } else {
-            doc().type(event.character);
+            type(event.character);
         }
         return;
     }

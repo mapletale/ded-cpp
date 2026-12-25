@@ -18,9 +18,9 @@ struct Row {
 
 #include "translations.inc"
 
-constexpr Language kLanguages[] = {{"en", "English"}, {"ru", "Русский"}, {"fr", "Français"}};
+constexpr UiLanguage kLanguages[] = {{"en", "English"}, {"ru", "Русский"}, {"fr", "Français"}};
 
-const Language* current = &kLanguages[0];
+const UiLanguage* current = &kLanguages[0];
 
 // The names in "%(name)s", in the order of the text
 std::vector<std::string_view> names_in(std::string_view text) {
@@ -33,13 +33,13 @@ std::vector<std::string_view> names_in(std::string_view text) {
 
 }  // namespace
 
-std::span<const Language> languages() {
+std::span<const UiLanguage> languages() {
     return kLanguages;
 }
 
 void set_language(std::string_view code) {
     const auto* found = std::find_if(std::begin(kLanguages), std::end(kLanguages),
-                                     [&](const Language& language) { return code == language.code; });
+                                     [&](const UiLanguage& language) { return code == language.code; });
     current = found == std::end(kLanguages) ? &kLanguages[0] : found;
 }
 

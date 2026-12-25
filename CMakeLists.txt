@@ -74,6 +74,7 @@ add_library(
   src/editor_files.cpp
   src/editor_menu.cpp
   src/editor_recovery.cpp
+  src/editor_tools.cpp
   src/encodings.cpp
   src/file_dialog.cpp
   src/file_store.cpp

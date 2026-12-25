@@ -245,9 +245,6 @@ void Editor::cmd_delete() {
 void Editor::cmd_tab() {
     doc().tab();
 }
-void Editor::cmd_newline() {
-    doc().newline();
-}
 void Editor::cmd_toggle_overwrite() {
     doc().overwrite = !doc().overwrite;
 }
@@ -1173,12 +1170,13 @@ void Editor::cmd_cursor_shape() {
 
 void Editor::apply_language() {
     set_language(config_.language);
+    autocorrect_.language = config_.language;
     build_menus();
 }
 
 void Editor::cmd_language() {
     Ui::List list{U"Language / Язык / Langue", {}};
-    for (const Language& language : languages()) {
+    for (const UiLanguage& language : languages()) {
         if (std::string_view(language.code) == ded::language()) {
             list.selected = std::ssize(list.items);
         }
@@ -1247,7 +1245,13 @@ void Editor::reload_config() {
     if (tell_if_broken("config.json")) {
         return;
     }
-    config_ = Config::load();
+    const auto languages = std::exchange(config_, Config::load()).spell_languages;
+    if (config_.spell_languages != languages) {
+        speller_.reset();
+    }
+    if (config_.spell_check) {
+        speller();
+    }
     apply_edit_settings();
     set_features();
     apply_language();

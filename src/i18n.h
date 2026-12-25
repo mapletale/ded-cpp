@@ -12,11 +12,11 @@
 
 namespace ded {
 
-struct Language {
+struct UiLanguage {
     const char* code;  // in config.json
     const char* name;
 };
-std::span<const Language> languages();
+std::span<const UiLanguage> languages();
 void set_language(std::string_view code);  // English if there is no such language
 const char* language();
 

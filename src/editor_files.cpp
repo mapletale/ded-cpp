@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "editor.h"
+#include "hex_view.h"
 #include "i18n.h"
 #include "journal.h"
 #include "paths.h"
@@ -109,6 +110,10 @@ void Editor::open_files() {
             message(say("There is a mistake in %s, it is not used", name), true);
         }
     }
+    if (options_.compare && texts_.size() > 1) {
+        show_text(texts_[0]);
+        compare(texts_[0], texts_[1]);
+    }
 }
 
 TextPtr Editor::open_path(const path& name, const OpenHow& how) {
@@ -127,6 +132,19 @@ TextPtr Editor::open_path(const path& name, const OpenHow& how) {
         if (entry->folder) {
             const auto chosen = ui_.choose_file({say("Open file"), file});
             return chosen ? open_path(*chosen) : nullptr;
+        }
+        if (how.by_person && !how.encoding && !is_encrypted_file(file) && hex::is_binary(file)) {
+            const int button = ui_.ask({say("Open"),
+                                        say("\"%s\" looks like a binary file.", paths::base_name(file)),
+                                        {say("&Hex view"), say("As &text"), say("&Cancel")}});
+            if (button == 0) {
+                view_hex(file);
+            } else if (button != 1) {
+                message(say("Not opened: %s", paths::base_name(file)), true);
+            }
+            if (button != 1) {
+                return nullptr;
+            }
         }
         try {
             Buffer::LoadOptions options;
@@ -159,6 +177,7 @@ TextPtr Editor::open_path(const path& name, const OpenHow& how) {
         words = say("New file: %s", text->name());
     }
     Document& d = text->doc;
+    set_language_of(*text, syntax::detect(file, buffer.line(0)));
     for (const Index row : state_.bookmarks(file)) {
         if (row < buffer.size()) {
             buffer.marks.push_back(row);
@@ -367,6 +386,9 @@ bool Editor::save_text(const TextPtr& text, const path& to, bool unprotect) {
         journal::add(target, config_.journal_exclude, std::time(nullptr));
     }
     drop_copy(*text);
+    if (!to.empty()) {
+        set_language_of(*text, syntax::detect(target, buffer.line(0)));
+    }
     message(
         say(buffer.lock ? N_("Saved with a password: %s  (%d lines, %s)") : N_("Saved: %s  (%d lines, %s)"),
             text->name(), buffer.size(), short_name(buffer.format.encoding)));
@@ -383,6 +405,9 @@ void Editor::after_saving(const path& file) {
         reload_keys();
     } else if (saved == paths::absolute(config::file("config.json"))) {
         reload_config();
+    } else if (saved == paths::absolute(AutoCorrect::file())) {
+        autocorrect_.load();
+        message(say("AutoCorrect list applied"));
     }
 }
 
@@ -694,11 +719,20 @@ Editor::Instead Editor::cannot_decrypt(const path& file, std::optional<Encoding>
         buffer.set_data(damaged->plain, encoding);
         buffer.lock = damaged->lock;  // still secret: saved with the same password
         buffer.mark_unsaved();
+        set_language_of(*opened, syntax::detect(file, buffer.line(0)));
         add_text(opened);
         message(say("Part of %s, save it as a new file", name), true);
         return Instead::nothing;
     }
-    if (ui_.ask({say("Encrypted file"), name + U"\n" + words, {say("As &text"), say("&Cancel")}, 1}) == 0) {
+    const int button = ui_.ask({say("Encrypted file"),
+                                name + U"\n" + words,
+                                {say("&Hex view"), say("As &text"), say("&Cancel")},
+                                2});
+    if (button == 0) {
+        view_hex(file);
+        return Instead::nothing;
+    }
+    if (button == 1) {
         return Instead::as_text;
     }
     message(say("Not opened: %s", name), true);
