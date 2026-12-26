@@ -265,6 +265,16 @@ unsigned mode_of_new_files() {
     return 0;
 }
 
+bool set_read_only(const path& name, bool wanted) noexcept {
+    const DWORD old = ::GetFileAttributesW(name.c_str());
+    if (old == INVALID_FILE_ATTRIBUTES || (old & FILE_ATTRIBUTE_DIRECTORY) != 0 ||
+        ((old & FILE_ATTRIBUTE_READONLY) != 0) == wanted) {
+        return false;
+    }
+    const DWORD now = old ^ FILE_ATTRIBUTE_READONLY;
+    return ::SetFileAttributesW(name.c_str(), now != 0 ? now : FILE_ATTRIBUTE_NORMAL) != 0;
+}
+
 void copy_attributes(const path& from, const path& to) {
     copy_access_list(from, to);
     const DWORD old = ::GetFileAttributesW(from.c_str());

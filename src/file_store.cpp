@@ -137,6 +137,19 @@ void store(const std::filesystem::path& path, ByteView data, const std::function
     }
 }
 
+Unprotected::Unprotected(const std::filesystem::path& path) {
+    std::filesystem::path real = resolve(path);
+    if (sys::set_read_only(real, false)) {
+        marked_ = std::move(real);
+    }
+}
+
+Unprotected::~Unprotected() {
+    if (!marked_.empty()) {
+        sys::set_read_only(marked_, true);
+    }
+}
+
 void write_private(const std::filesystem::path& path, ByteView data, unsigned mode) {
     replace_file(path, data, std::nullopt, mode);
 }

@@ -93,6 +93,7 @@ class Buffer {
 
     std::filesystem::path path;  // empty: a new document
     TextFormat format;
+    bool even_protected = false;  // the person has said to change a write-protected file
     bool readonly = false;
     std::optional<files::Stamp> stamp;  // of the file when it was read or saved
     bool lossy = false;                 // the file has bytes that saving cannot write back

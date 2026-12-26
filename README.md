@@ -41,7 +41,7 @@ into a folder from `PATH`.
 | `windows-x64` | Windows 10 or later, in Windows Terminal or the usual console |
 
 `SHA256SUMS` has the checksums (`sha256sum -c --ignore-missing SHA256SUMS`). To check that a package was built from
-this repository: `gh attestation verify ded-0.1.1-linux-x64.tar.gz --repo mapletale/ded-cpp`.
+this repository: `gh attestation verify ded-0.1.2-linux-x64.tar.gz --repo mapletale/ded-cpp`.
 
 The programs are not signed with a paid certificate, so a system may warn about a file that a browser has downloaded.
 On macOS, `xattr -d com.apple.quarantine ded` removes the warning.
@@ -87,8 +87,9 @@ DED=$PWD/../../build/system/ded DED_TESTTOOL=$PWD/../../build/system/tests/ded_t
 Random editing sessions run in both programs, and the documents are compared after every command. `DED_FUZZ=5000`
 makes the search longer.
 
-`tests/editor` runs the whole program in a pseudo-terminal (Linux and macOS). `test_same.py` sends the same keys to
-both programs and compares every screen: the text, the colors and the cursor.
+`tests/editor` runs the whole program in a pseudo-terminal, on Windows in a console without a window (ConPTY).
+`test_same.py` sends the same keys to both programs and compares every screen: the text, the colors and the cursor. On
+Windows the texts for it have no wide characters and no marks over letters, because the original cannot show them there.
 
 ```sh
 cd tests/editor

@@ -7,6 +7,7 @@
 
 #include "clipboard.h"
 #include "console.h"
+#include "errors.h"
 #include "i18n.h"
 #include "journal.h"
 #include "paths.h"
@@ -132,11 +133,6 @@ Mods split_mods(std::string key) {
     }
     mods.base = std::move(key);
     return mods;
-}
-
-std::string error_text(const std::exception& error) {
-    const auto* system = dynamic_cast<const std::system_error*>(&error);
-    return system != nullptr ? system->code().message() : error.what();
 }
 
 }  // namespace
@@ -295,7 +291,7 @@ void Editor::add_text(const TextPtr& text) {
         for (Pane& pane : panes_) {
             if (pane.text == old) {
                 pane.text = text;
-                pane.top = text->top;
+                pane.top = 0;
                 pane.left = 0;
             }
         }

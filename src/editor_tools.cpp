@@ -7,6 +7,7 @@
 #include "cells.h"
 #include "compare.h"
 #include "editor.h"
+#include "errors.h"
 #include "hex_view.h"
 #include "i18n.h"
 #include "paths.h"
@@ -25,10 +26,6 @@ constexpr SpellingLanguage kSpellingLanguages[] = {{"en", "English"}, {"ru", "Р
 
 Text on_or_off(bool on) {
     return say(on ? N_("on") : N_("off"));
-}
-
-Text error_text(const std::system_error& error) {
-    return unicode::from_utf8(error.code().message());
 }
 
 // "2+2" and its answer in one line
@@ -237,17 +234,11 @@ void Editor::cmd_toggle_autocorrect() {
 
 void Editor::cmd_autocorrect_list() {
     const path file = AutoCorrect::file();
-    if (!paths::find(file)) {
-        try {
-            std::filesystem::create_directories(file.parent_path());
-            files::store(file,
-                         "# AutoCorrect: one replacement per line, \"wrong=right\".\n"
-                         "# Save this file (F2) to apply.\n"
-                         "teh=the\nсдесь=здесь\n");
-        } catch (const std::system_error& error) {
-            ui_.message(say("Error"), error_text(error), true);
-            return;
-        }
+    if (!create_example(file,
+                        "# AutoCorrect: one replacement per line, \"wrong=right\".\n"
+                        "# Save this file (F2) to apply.\n"
+                        "teh=the\nсдесь=здесь\n")) {
+        return;
     }
     open_path(file);
     message(say("Add \"wrong=right\" lines and save (F2) to apply"));

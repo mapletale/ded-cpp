@@ -1,6 +1,7 @@
 // The reading mode, export and printing.
 #include "books.h"
 #include "editor.h"
+#include "errors.h"
 #include "exporting.h"
 #include "i18n.h"
 #include "paths.h"
@@ -12,10 +13,6 @@ namespace ded {
 namespace {
 
 using std::filesystem::path;
-
-Text error_text(const std::system_error& error) {
-    return unicode::from_utf8(error.code().message());
-}
 
 // The selection or the whole text
 Text text_to_export(const Document& doc) {
@@ -161,7 +158,7 @@ void Editor::export_as(Format format) {
         ui_.message(say("Export"), say("Conversion failed."), true);
         return;
     } catch (const std::system_error& error) {
-        ui_.message(say("Error"), error_text(error), true);
+        ui_.message(say("Error"), unicode::from_utf8(error_text(error)), true);
         return;
     }
     message(say("Exported: %s", paths::to_text(*file)));
@@ -193,7 +190,7 @@ void Editor::cmd_print() {
         ui_.message(say("Print"), say("%s", error.what()), true);
         return;
     } catch (const std::system_error& error) {
-        ui_.message(say("Print"), error_text(error), true);
+        ui_.message(say("Print"), unicode::from_utf8(error_text(error)), true);
         return;
     }
     message(say("Sent to printer"));

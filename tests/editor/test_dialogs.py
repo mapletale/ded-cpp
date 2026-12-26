@@ -5,17 +5,13 @@ Nothing may be lost by that, and the status bar must say what has happened.
 
 import os
 import signal
-import sys
 import time
 
 import pytest
 
-if sys.platform == "win32":
-    pytest.skip("no pty on Windows", allow_module_level=True)
-
-import test_tui  # noqa: E402
-from test_tui import DOWN, ENTER, ESC, F2, F10  # noqa: E402
-from ded import crypt  # noqa: E402
+import test_tui
+from test_tui import DOWN, ENTER, ESC, F2, F10, WINDOWS
+from ded import crypt
 
 term = test_tui.term        # the fixture
 TAB, SHIFT_F2, CTRL_R, CTRL_G, CTRL_F, CTRL_A = "\t", "\x1b[1;2Q", "\x12", "\x07", "\x06", "\x01"
@@ -94,11 +90,11 @@ def test_reload_with_encoding_keeps_changes_by_enter(term, tmp_path):
 
 
 def crash(t):
-    os.kill(t.pid, signal.SIGHUP)
-    end = time.time() + 20
-    while t.exited is None and time.time() < end:
-        t.pump(0.1)
-    assert t.exited is not None
+    """ded ends without having been asked to."""
+    if WINDOWS:
+        t.close_window()
+    else:
+        t.kill(signal.SIGHUP)
 
 
 @pytest.mark.parametrize("named", [True, False])

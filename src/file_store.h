@@ -49,6 +49,20 @@ class DamagedFile : public std::system_error {
 void store(const std::filesystem::path& path, ByteView data,
            const std::function<void()>& before_overwrite = nullptr);
 
+// Windows changes no file that is marked as read-only, not even by replacing it. The person has said
+// that this one must be changed: while an object of this class exists, there is no mark on it.
+// Elsewhere this does nothing, there the folder decides who may replace a file.
+class Unprotected {
+  public:
+    explicit Unprotected(const std::filesystem::path& path);
+    Unprotected(const Unprotected&) = delete;
+    Unprotected& operator=(const Unprotected&) = delete;
+    ~Unprotected();
+
+  private:
+    std::filesystem::path marked_;  // empty: there was no mark
+};
+
 // Write a file that only its owner can read (or as mode says, on Linux and macOS). An older file of
 // that name stays as it is until the new one is complete.
 void write_private(const std::filesystem::path& path, ByteView data, unsigned mode = 0600);

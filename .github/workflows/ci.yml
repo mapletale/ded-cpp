@@ -113,9 +113,11 @@ jobs:
           cd tests/interop
           DED="$bin/ded$suffix" DED_TESTTOOL="$bin/tests/ded_testtool$suffix" python -m pytest -q -n auto
       - name: Tests of the whole program in a terminal
-        if: runner.os != 'Windows'
+        env:
+          PYTHONUTF8: "1"
         run: |
           export DED="$PWD/build/${{ matrix.preset }}/ded"
+          if [ "$RUNNER_OS" = Windows ]; then DED=$(cygpath -m "$DED.exe"); fi
           cd tests/editor
           # The computers with macOS stop for a second now and then, and these tests type in real time.
           # A real mistake fails twice; what has passed only the second time is in the summary.

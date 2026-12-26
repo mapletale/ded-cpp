@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "crypt.h"
+#include "errors.h"
 #include "file_store.h"
 #include "i18n.h"
 #include "paths.h"
@@ -25,7 +26,7 @@ CheckResult check_file(const std::filesystem::path& path, const AskPassword& ask
     try {
         data = files::read(path).data;
     } catch (const std::system_error& error) {
-        return {false, error.code().message()};
+        return {false, error_text(error)};
     }
     if (!crypt::is_encrypted(data)) {
         return {true, tr("not encrypted")};

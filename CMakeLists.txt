@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(ded VERSION 0.1.1 LANGUAGES C CXX)
+project(ded VERSION 0.1.2 LANGUAGES C CXX)
 
 option(DED_BUILD_TESTS "Build the tests" ON)
 option(DED_WERROR "Treat warnings as errors" OFF)
@@ -85,6 +85,7 @@ add_library(
   src/editor_recovery.cpp
   src/editor_tools.cpp
   src/encodings.cpp
+  src/errors.cpp
   src/exporting.cpp
   src/file_dialog.cpp
   src/file_store.cpp

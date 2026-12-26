@@ -3,6 +3,7 @@
 #include <map>
 
 #include "editor.h"
+#include "errors.h"
 #include "i18n.h"
 #include "paths.h"
 #include "unicode.h"
@@ -34,10 +35,8 @@ void Editor::autosave(bool typing) {
             if (text->is_unsaved()) {
                 write_copy(*text);
             }
-        } catch (const std::system_error& error) {  // said every time: nothing protects the text now
-            message(say("No recovery copy: %s", error.code().message()), true);
-        } catch (const std::exception& error) {
-            message(say("No recovery copy: %s", error.what()), true);
+        } catch (const std::exception& error) {  // said every time: nothing protects the text now
+            message(say("No recovery copy: %s", error_text(error)), true);
         }
     }
     last_autosave_ = Clock::now();

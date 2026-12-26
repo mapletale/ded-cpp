@@ -2,16 +2,12 @@
 
 import os
 import subprocess
-import sys
 
 import pytest
 
-if sys.platform == "win32":
-    pytest.skip("no pty on Windows", allow_module_level=True)
-
-from ded import crypt  # noqa: E402
-import test_tui  # noqa: E402
-from test_tui import ENTER, ESC, F2, F10, HOME  # noqa: E402
+from ded import crypt
+import test_tui
+from test_tui import ENTER, ESC, F2, F10, HOME
 
 if not crypt.available():
     pytest.skip("the cryptography library is not installed", allow_module_level=True)
@@ -28,7 +24,7 @@ def open_dialog(t):
 
 def test_protect_edit_and_reopen(term, tmp_path):
     f = tmp_path / "diary.txt"
-    f.write_text("private words\n", encoding="utf-8")
+    f.write_bytes(b"private words\n")
     (tmp_path / "diary.txt~").write_text("private words\n")
     t = term(f)
     t.wait_for("private words")
@@ -81,8 +77,7 @@ def test_closed_terminal_keeps_unsaved_text_encrypted(term, tmp_path):
     t.wait_for("CRYPT", SLOW)
     t.keys(HOME, "Unsaved ")
     t.wait_for("Unsaved text")
-    os.close(t.fd)
-    _pid, t.exited = os.waitpid(t.pid, 0)
+    t.close_window()
     copies = list((tmp_path / "state" / "ded" / "autosave").iterdir())
     assert sorted(p.suffix for p in copies) == [".age", ".json"]
     assert not any(b"Unsaved" in p.read_bytes() for p in copies)
