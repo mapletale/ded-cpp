@@ -1,25 +1,19 @@
-"""End-to-end checks: a real ded process in a pseudo-terminal, the screen parsed by pyte.
+"""End-to-end checks: a real ded process in a pseudo-terminal, the screen parsed by pyte."""
 
-Windows has no pseudo-terminal, so these tests are skipped there.
-"""
-
+import json
 import os
-import select
 import signal
-import struct
 import sys
 import time
 
+import pyte
 import pytest
 
-import pyte  # noqa: E402
-if sys.platform == "win32":
-    pytest.skip("no pty on Windows", allow_module_level=True)
-
-import curses  # noqa: E402
-import fcntl  # noqa: E402
-import pty  # noqa: E402
-import termios  # noqa: E402
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    from windows_terminal import Terminal
+else:
+    from posix_terminal import Terminal
 
 
 F2, F10 = "\x1bOQ", "\x1b[21~"
@@ -74,7 +68,9 @@ class Stream(pyte.ByteStream):
     events = pyte.ByteStream.events | {"scroll_up", "scroll_down", "tabs_forward", "tabs_back", "repeat"}
 
 
-class Term:
+class Term(Terminal):
+    command = [os.environ["DED"]]
+
     def __init__(self, tmp_path, args, rows=24, cols=80, lang="en", term="xterm-256color", cfg=None,
                  wait=1.5):
         self.rows, self.cols = rows, cols
@@ -82,60 +78,44 @@ class Term:
         cfgdir.mkdir(parents=True, exist_ok=True)
         conf = {"language": lang, "restore_session": False}
         conf.update(cfg or {})
-        import json
         (cfgdir / "config.json").write_text(json.dumps(conf), encoding="utf-8")
-        env = dict(os.environ, TERM=term, LANG="C.UTF-8", LC_ALL="C.UTF-8",
-                   XDG_CONFIG_HOME=str(tmp_path / "cfg"), XDG_STATE_HOME=str(tmp_path / "state"),
-                   XDG_DATA_HOME=str(tmp_path / "data"), TMPDIR=str(tmp_path / "tmp"))
         (tmp_path / "tmp").mkdir(exist_ok=True)     # the journal skips temporary files
-        env.pop("WAYLAND_DISPLAY", None)
-        env.pop("DISPLAY", None)
-        env.pop("LINES", None)
-        env.pop("COLUMNS", None)
-        env["PATH"] = str(tmp_path / "no programs")     # tests that run together would share the clipboard
-        self.pid, self.fd = pty.fork()
-        if self.pid == 0:
-            # Before the program starts, or it may see another size first
-            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-            os.chdir(str(tmp_path))
-            signal.signal(signal.SIGHUP, signal.SIG_DFL)    # "nohup pytest" ignores it, and so would ded
-            self.execute(args, env)
+        env = dict(os.environ, TERM=term, LANG="C.UTF-8", LC_ALL="C.UTF-8")
+        for name in ("WAYLAND_DISPLAY", "DISPLAY", "LINES", "COLUMNS"):
+            env.pop(name, None)
+        env.update(self.folders(tmp_path))
+        env.update(self.environment())
         self.screen = Screen(cols, rows)
         self.stream = Stream(self.screen)
-        self.exited = None
+        self.start(self.command + [str(a) for a in args], env, str(tmp_path))
         self.pump(wait)
 
-    def execute(self, args, env):
-        os.execve(os.environ["DED"], ["ded"] + [str(a) for a in args], env)
+    def environment(self):
+        """Something more for the program."""
+        return {}
 
     def pump(self, t=0.25):
         end = time.time() + t
         while time.time() < end:
-            r, _w, _x = select.select([self.fd], [], [], 0.02)
-            if r:
-                try:
-                    data = os.read(self.fd, 65536)
-                except OSError:
-                    break
-                if not data:
-                    break
-                self.stream.feed(data)
-        if self.exited is None:
-            pid, status = os.waitpid(self.pid, os.WNOHANG)
-            if pid:
-                self.exited = status
+            data = self.receive(0.02)
+            if data is None:
+                break
+            self.stream.feed(data)
+        self.look_at_exit()
 
     def settle(self):
         """Read the rest of a screen that has arrived only in part: until 0.15 s of silence."""
         end = time.time() + 5
-        while time.time() < end and select.select([self.fd], [], [], 0.15)[0]:
-            self.pump(0.05)
-            if self.exited is not None:
+        while time.time() < end and self.exited is None:
+            data = self.receive(0.15)
+            if not data:
                 break
+            self.stream.feed(data)
+            self.pump(0.05)
 
     def keys(self, *seq, wait=0.25):
         for s in seq:
-            os.write(self.fd, s.encode("utf-8"))
+            self.transmit(s)
             self.pump(wait)
         return self
 
@@ -189,9 +169,9 @@ class Term:
         self.pump(0.05)
         return self.exited is None
 
-    def kill(self, number=9):
+    def kill(self, *number):
         """Kill the program and read what is left: on macOS it does not end before that."""
-        os.kill(self.pid, number)
+        self.stop(*number)
         end = time.time() + 20
         while self.exited is None and time.time() < end:
             self.pump(0.02)
@@ -211,8 +191,8 @@ class Term:
         if self.exited is None:
             self.kill()
             raise AssertionError("ded did not exit:\n" + self.text())
-        os.close(self.fd)
-        assert os.WIFEXITED(self.exited) and os.WEXITSTATUS(self.exited) == 0, self.exited
+        self.close()
+        assert self.exit_code() == 0, self.exited
 
 
 @pytest.fixture
@@ -510,18 +490,17 @@ def test_save_asks_when_the_file_changed_on_disk(term, tmp_path):
     assert f.read_text(encoding="utf-8") == "xone\n"
 
 
-@pytest.mark.parametrize("sig", ["SIGHUP", "SIGTERM"])
+@pytest.mark.parametrize("sig", ["closed"] if WINDOWS else ["closed", "SIGHUP", "SIGTERM"])
 def test_closed_terminal_window_keeps_unsaved_text(term, tmp_path, sig):
     f = tmp_path / "h.txt"
     f.write_text("start\n", encoding="utf-8")
     t = term(f, cfg={"autocorrect": False})
     t.keys("unsaved ")
     t.wait_for("unsaved start")
-    os.kill(t.pid, getattr(signal, sig))
-    end = time.time() + 20
-    while t.exited is None and time.time() < end:
-        t.pump(0.1)
-    assert t.exited is not None
+    if sig == "closed":
+        t.close_window()
+    else:
+        t.kill(getattr(signal, sig))
     assert f.read_text(encoding="utf-8") == "start\n"
     t = term(f, cfg={"autocorrect": False})
     t.wait_for("Restore it?")
@@ -542,12 +521,8 @@ CTRL_U, ALT_MINUS, SHIFT_F8, ALT_EQ = "\x15", "\x1b-", "\x1b[19;2~", "\x1b="
 
 
 def click(t, y, x):
-    """Left button at screen cell (y, x), counted from 0, in the form this terminal uses."""
-    curses.setupterm("xterm-256color", os.open(os.devnull, os.O_WRONLY))
-    if (curses.tigetstr("kmous") or b"").endswith(b"<"):
-        t.keys("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (x + 1, y + 1, x + 1, y + 1))
-    else:
-        t.keys("\x1b[M" + chr(32) + chr(33 + x) + chr(33 + y) + "\x1b[M" + chr(35) + chr(33 + x) + chr(33 + y))
+    """Left button at screen cell (y, x), counted from 0."""
+    t.keys("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (x + 1, y + 1, x + 1, y + 1))
 
 
 def at(t, needle):
@@ -703,7 +678,7 @@ def test_journal_opens_a_file_again(term, tmp_path, size):
     t.quit()
 
 
-@pytest.mark.skipif(sys.platform == "darwin", reason="file names are always UTF-8 there")
+@pytest.mark.skipif(sys.platform in ("darwin", "win32"), reason="file names are always Unicode there")
 def test_file_name_that_is_not_utf8(term, tmp_path):
     name = os.fsdecode(os.fsencode(str(tmp_path)) + b"/caf\xe9.txt")
     t = term(name, cfg={"journal": True})
@@ -817,12 +792,8 @@ def test_settings_file_with_a_mistake(term, tmp_path):
 
 
 def _mouse(button, x, y, up=False):
-    """A mouse event as this terminal type reports it. button: 0 left, 32 left while moving,
-    64 and 65 the wheel."""
-    curses.setupterm("xterm-256color", 1)
-    if (curses.tigetstr("kmous") or b"").endswith(b"<"):
-        return "\x1b[<%d;%d;%d%s" % (button, x, y, "m" if up else "M")
-    return "\x1b[M" + chr(32 + (3 if up else button)) + chr(32 + x) + chr(32 + y)
+    """button: 0 left, 32 left while moving, 64 and 65 the wheel."""
+    return "\x1b[<%d;%d;%d%s" % (button, x, y, "m" if up else "M")
 
 
 def test_drag_past_the_bottom_scrolls(term, tmp_path):
@@ -859,7 +830,7 @@ def test_new_file_that_another_program_created_meanwhile(term, tmp_path):
     assert f.read_text(encoding="utf-8") == "theirs"
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root may write to any file")
+@pytest.mark.skipif(not WINDOWS and os.geteuid() == 0, reason="root may write to any file")
 def test_write_protected_file_asks_first(term, tmp_path):
     f = tmp_path / "ro.txt"
     f.write_text("text\n", encoding="utf-8")
@@ -878,7 +849,7 @@ def test_write_protected_file_asks_first(term, tmp_path):
 
 
 def _resize(t, rows, cols):
-    fcntl.ioctl(t.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+    t.set_size(rows, cols)
     t.screen.resize(rows, cols)
     t.pump(0.3)
 

@@ -1,24 +1,38 @@
 """The same keys go to the original ded and to this one, and the screens must be the same: the text,
 the colors, the place of the cursor. In the end the files must be the same too."""
 
-import json
 import os
 import random
 import re
-import select
-import shutil
 import sys
 import time
 import unicodedata
 
 import pytest
+from pyte.graphics import FG_BG_256
 
-if sys.platform == "win32":
-    pytest.skip("no pty on Windows", allow_module_level=True)
+from original_on_windows import stand_ins
+from test_tui import WINDOWS, Term
 
-from test_tui import Term  # noqa: E402
 
-ORIGINAL = [sys.executable, "-W", "ignore", "-m", "ded"]
+
+def simpler(text):
+    """The original cannot show wide characters and marks over letters on Windows: what comes after them is
+    in a wrong place."""
+    return text.replace("日本語", "wide").replace("\u0301", "") if WINDOWS else text
+
+
+SWAPPED = {"red": "blue", "blue": "red", "brown": "cyan", "cyan": "brown", "brightred": "brightblue",
+           "brightblue": "brightred", "brightbrown": "brightcyan", "brightcyan": "brightbrown"}
+ORIGINAL = [sys.executable, "-W", "ignore"]
+ORIGINAL += [os.path.join(os.path.dirname(os.path.abspath(__file__)), "original_on_windows.py")] if WINDOWS else ["-m", "ded"]
+
+
+def brighter(color):
+    """The color with the bit for bright ones, as PDCurses does it also with the colors after the first 16."""
+    if color in FG_BG_256[16:]:
+        return FG_BG_256[(FG_BG_256.index(color, 16)) | 8]
+    return color if color.startswith("bright") else "bright" + color
 
 
 class Session(Term):
@@ -31,31 +45,42 @@ class Session(Term):
         self.ended = False
         super().__init__(folder, args, wait=0, **kw)
 
-    def execute(self, args, env):
-        env["ESCDELAY"] = "25"
-        env.update(LINES=str(self.rows), COLUMNS=str(self.cols))    # curses believes them more than the terminal
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        os.execve(self.command[0], self.command + [str(a) for a in args], env)
+    def environment(self):
+        env = {"ESCDELAY": "25", "PYTHONDONTWRITEBYTECODE": "1"}
+        if not WINDOWS:
+            env.update(LINES=str(self.rows), COLUMNS=str(self.cols))    # curses believes them more than the terminal
+        return env
 
     def send(self, key):
         if sys.platform == "darwin" and self.command == ORIGINAL:   # its curses asks for the old codes of the mouse
             key = re.sub("\x1b\\[<(\\d+);(\\d+);(\\d+)([Mm])", lambda m: "\x1b[M" + "".join(
                 chr(32 + n) for n in (int(m[1]) if m[4] == "M" else 3, int(m[2]), int(m[3]))), key)
-        os.write(self.fd, key.encode("utf-8", "surrogateescape"))
+        if WINDOWS:
+            key = stand_ins(key) if self.command == ORIGINAL else key
+        self.transmit(key)
 
     def feed_ready(self):
         got = False
-        while select.select([self.fd], [], [], 0)[0]:
-            try:
-                data = os.read(self.fd, 65536)
-            except OSError:
-                data = b""
-            if not data:
-                self.ended = True
-                break
+        while data := self.receive():
             self.stream.feed(data)
             got = True
+        self.ended = self.ended or data is None
         return got
+
+    def look(self, cell):
+        """PDCurses on Windows takes red for blue among the first 16 colors and black for the color of the
+        console, exchanges the colors itself for reverse video, and takes another color for bold letters."""
+        front, back, bold, reverse, underline = cell.fg, cell.bg, cell.bold, cell.reverse, cell.underscore
+        if WINDOWS:
+            underline = underline and front in FG_BG_256    # with the first 16 colors it does not always come
+            if self.command == ORIGINAL:
+                front, back = SWAPPED.get(front, front), SWAPPED.get(back, back)
+            front, back = "white" if front == "default" else front, "black" if back == "default" else back
+            if bold:
+                front, bold = brighter(front), False
+            if reverse:
+                front, back, reverse = back, front, False
+        return front, back, bold, underline, reverse
 
     def picture(self):
         if self.ended:          # what is left on the screen belongs to the shell
@@ -63,7 +88,7 @@ class Session(Term):
         rows = []
         for y in range(self.rows):
             row = self.screen.buffer[y]
-            rows.append([(c.data, c.fg, c.bg, c.bold, c.underscore, c.reverse) for c in (row[x] for x in range(self.cols))])
+            rows.append([(c.data, *self.look(c)) for c in (row[x] for x in range(self.cols))])
         text = "".join(c[0] for c in rows[0])
         clock = re.search(r"\d\d:\d\d\s*$", text)
         if clock:
@@ -73,7 +98,7 @@ class Session(Term):
             # Characters that do not exist yet: the original leaves their places empty
             row[:] = [(" ",) + c[1:] if c[0] and unicodedata.category(c[0][0]) == "Cn" else c for c in row]
             line = "".join(c[0][:1] or "\0" for c in row)
-            for found in re.finditer(r"(?<=[/.])2(?!\w)", line):
+            for found in re.finditer(r"(?<=[/\\.])2(?!\w)", line):
                 row[found.start()] = ("1",) + row[found.start()][1:]
             for found in re.finditer(r"(?<=\.20\d\d )\d\d:\d\d", line):      # a minute has passed between the programs
                 for x in range(*found.span()):
@@ -116,7 +141,7 @@ class Pair:
             for made in ("data", "state"):      # or one of the programs may be the first to make them
                 (folder / made).mkdir(parents=True)
             for file, data in (files or {}).items():
-                (folder / file).write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
+                (folder / file).write_bytes(data if isinstance(data, bytes) else simpler(data).encode("utf-8"))
                 os.utime(folder / file, (1700000000, 1700000000))
             self.sessions.append(Session(folder, command, args, **kw))
         self.same("start")
@@ -131,22 +156,26 @@ class Pair:
             now = time.monotonic()
             if now - quiet > 0.04:
                 mine, original = (s.picture() for s in self.sessions)
+                if WINDOWS:     # the original breaks characters after the first 65536 into halves
+                    for y, row in enumerate(original[0]):
+                        if any("\ufffd" in c[0] for c in row):
+                            mine[0][y:y + 1] = [row]
                 status = mine[0][-2:-1], original[0][-2:-1]
                 if status != self.status:           # a message is hidden by a key only after 0.3 s
                     self.status, self.changed = status, now
                 if mine == original and now - quiet > (0.25 if what == "start" else QUIET):
                     return
-                if now - quiet > 1 and "[Errno " in show(original) and "No such file" in show(mine):
+                if now - quiet > 1 and "[Errno " in show(original) and "no such file" in show(mine).lower():
                     return              # the number of the error is not shown here
                 if now - quiet > 8 or now > end:
                     break
-            select.select([s.fd for s in self.sessions], [], [], 0.02)
+            time.sleep(0.01)
         found = difference(mine, original)
         raise AssertionError("after %s\nkeys: %r\n%s\n--- mine\n%s\n--- the original\n%s" % (
             what, self.log, "\n".join(found[:12]), show(mine), show(original)))
 
     def keys(self, *keys):
-        for key in keys:
+        for key in filter(None, map(simpler, keys)):
             self.log.append(key)
             time.sleep(max(0, self.changed + (0.6 if os.environ.get("CI") else 0.35) - time.monotonic()))
             for s in self.sessions:
@@ -165,9 +194,10 @@ class Pair:
 
     def close(self):
         for s in self.sessions:
+            s.look_at_exit()
             if s.exited is None:
                 s.kill()
-            os.close(s.fd)
+            s.close()
 
 
 @pytest.fixture
@@ -356,6 +386,12 @@ def test_dialogs(pair):
     p.keys(CTRL[RIGHT], ctrl("g"), "99999", ENTER, "abc", ENTER, "3:4", ENTER)
 
 
+def test_opening_a_file_again_in_a_split_window(pair):
+    """It takes the place of an empty new text in both halves and goes back to the remembered line."""
+    p = pair({"a.txt": "line\n" * 60}, "a.txt", rows=12, cols=40)
+    p.keys(CTRL[END], ctrl("w"), "\x1c", ctrl("o"), "a.txt", ENTER, UP)
+
+
 def test_file_menu(pair):
     p = pair({"a.txt": TEXT, "b.txt": "second\n"}, "a.txt", "b.txt")
     p.keys("x", ctrl("o"), "nofile", ENTER, ESC, ctrl("n"), "new text", "\x1bOQ", ESC, "\x1bOQ", "new.txt", ENTER)
@@ -375,7 +411,7 @@ def test_blocks(pair):
     p = pair({"a.txt": TEXT}, "a.txt")
     p.keys(DOWN, ALT_SHIFT[RIGHT], ALT_SHIFT[RIGHT], ALT_SHIFT[DOWN], ALT_SHIFT[DOWN], ctrl("c"), ctrl("v"), ctrl("z"))
     p.keys(SHIFT[DOWN], SHIFT[DOWN], TAB, "\x1b[Z", "\x1bc", "\x1bc", "\x1bOP", ESC)
-    p.keys(ctrl("a"), "\x1bb", DOWN, DOWN, DOWN, ENTER, "\x1b[14~", "\x1b[15~")
+    p.keys(ctrl("a"), "\x1bb", DOWN, DOWN, DOWN, ENTER, "\x1bOS", "\x1b[15~")
 
 
 COMMANDS = {

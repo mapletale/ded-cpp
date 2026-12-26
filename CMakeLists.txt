@@ -85,6 +85,7 @@ add_library(
   src/editor_recovery.cpp
   src/editor_tools.cpp
   src/encodings.cpp
+  src/errors.cpp
   src/exporting.cpp
   src/file_dialog.cpp
   src/file_store.cpp

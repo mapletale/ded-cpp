@@ -140,6 +140,7 @@ class Editor final : Ui::Owner {
         path source = {};  // never this file
     };
     std::optional<path> ask_new_file(NewFile question);
+    bool create_example(const path& file, Bytes text);
     static void write_over(const path& name, ByteView data);
     bool append_to_file(const path& name, const Text& text);
     std::optional<Encoding> choose_encoding(const Text& title, Encoding selected);

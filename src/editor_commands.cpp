@@ -6,6 +6,7 @@
 
 #include "clipboard.h"
 #include "editor.h"
+#include "errors.h"
 #include "help.h"
 #include "i18n.h"
 #include "journal.h"
@@ -1305,7 +1306,9 @@ void Editor::cmd_keybindings() {
         for (const auto& [key, command] : bindings_) {
             data.emplace_back(unicode::from_utf8(key), unicode::from_utf8(command));
         }
-        config::save("keys.json", data);
+        if (!create_example(file, Json(std::move(data)).dump(Json::Layout::lines))) {
+            return;
+        }
     }
     open_path(file);
     message(say("Edit the bindings and save (F2) to apply"));
@@ -1602,7 +1605,7 @@ void Editor::delete_journal(const std::optional<std::string>& day) {
     try {
         journal::clear(day);
     } catch (const std::system_error& error) {
-        ui_.message(say("Error"), say("Cannot clear the journal:\n%s", error.code().message()), true);
+        ui_.message(say("Error"), say("Cannot clear the journal:\n%s", error_text(error)), true);
     }
 }
 

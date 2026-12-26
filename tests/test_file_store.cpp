@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <vector>
 
+#include "errors.h"
 #include "file_store.h"
 #include "helpers.h"
+#include "unicode.h"
 
 #ifndef _WIN32
 #include <sys/resource.h>
@@ -193,7 +195,37 @@ TEST_CASE("a file marked as read-only is not changed") {
     fs::permissions(folder / "a", fs::perms::owner_read);
     CHECK_THROWS_AS(files::store(folder / "a", "new"), std::system_error);
     CHECK(slurp(folder / "a") == "old");
+    const auto is_marked = [&] {
+        return (fs::status(folder / "a").permissions() & fs::perms::owner_write) == fs::perms::none;
+    };
+    {
+        const files::Unprotected open(folder / "a");
+        files::store(folder / "a", "new");
+        CHECK_FALSE(is_marked());
+    }
+    CHECK(slurp(folder / "a") == "new");
+    CHECK(is_marked());
+    {
+        const files::Unprotected open(folder / "a");
+        CHECK_THROWS_AS(files::store(folder / "none" / "a", "new"), std::system_error);
+    }
+    CHECK(is_marked());
     fs::permissions(folder / "a", fs::perms::owner_all);
+    {
+        const files::Unprotected open(folder / "a");
+    }
+    CHECK_FALSE(is_marked());
+}
+
+TEST_CASE("errors of Windows are told in Unicode") {
+    const std::error_code denied(5, std::system_category());
+    const std::string text = error_text(denied);
+    CHECK(text.size() > 5);
+    CHECK(text.back() != '\n');
+    CHECK(unicode::to_utf8(unicode::from_utf8(text)) == text);
+    CHECK(error_text(std::system_error(denied, "open")) == text);
+    CHECK(error_text(std::runtime_error("words")) == "words");
+    CHECK(error_text(std::make_error_code(std::errc::no_space_on_device)).size() > 5);
 }
 
 #else

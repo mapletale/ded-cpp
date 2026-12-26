@@ -7,6 +7,7 @@
 
 #include "books.h"
 #include "editor.h"
+#include "errors.h"
 #include "hex_view.h"
 #include "i18n.h"
 #include "journal.h"
@@ -21,10 +22,6 @@ using Locks = std::vector<std::shared_ptr<crypt::Lock>>;
 
 Text short_name(Encoding encoding) {
     return unicode::from_utf8(encodings::short_name(encoding));
-}
-
-Text error_text(const std::system_error& error) {
-    return unicode::from_utf8(error.code().message());
 }
 
 std::optional<Index> to_number(TextView text) {
@@ -313,10 +310,12 @@ bool Editor::save_text(const TextPtr& text, const path& to, bool unprotect) {
                                               text->name()))) {
             return not_saved(*text);
         }
-        if (buffer.readonly && now && !paths::is_writable(target) &&
-            !is_sure(say("Write-protected file"),
-                     say("\"%s\" is write-protected.\nSave anyway?", text->name()))) {
-            return not_saved(*text);
+        if (buffer.readonly && now && !paths::is_writable(target)) {
+            if (!is_sure(say("Write-protected file"),
+                         say("\"%s\" is write-protected.\nSave anyway?", text->name()))) {
+                return not_saved(*text);
+            }
+            buffer.even_protected = true;
         }
         if (buffer.lossy && !is_sure(say("Encoding"), say("\"%s\" has bytes that cannot be read as %s.\n"
                                                           "Saving will change them for good. Save anyway?",
@@ -446,6 +445,26 @@ std::optional<path> Editor::ask_new_file(NewFile question) {
     }
 }
 
+// Write a file that the person is going to edit, unless it exists. It opens as a text of this system.
+bool Editor::create_example(const path& file, Bytes text) {
+    if (paths::find(file)) {
+        return true;
+    }
+#ifdef _WIN32
+    for (size_t at = text.find('\n'); at != Bytes::npos; at = text.find('\n', at + 2)) {
+        text.insert(at, 1, '\r');
+    }
+#endif
+    try {
+        std::filesystem::create_directories(file.parent_path());
+        files::store(file, text);
+        return true;
+    } catch (const std::system_error& error) {
+        ui_.message(say("Error"), unicode::from_utf8(error_text(error)), true);
+        return false;
+    }
+}
+
 // Write a block or an exported file. The old file stays if this fails.
 void Editor::write_over(const path& name, ByteView data) {
     if (paths::find(name) && !paths::is_writable(name)) {
@@ -547,6 +566,7 @@ bool Editor::reload(OpenText& text) {
     buffer.mixed_line_ends = fresh.mixed_line_ends;
     buffer.lossy = fresh.lossy;
     buffer.readonly = fresh.readonly;
+    buffer.even_protected = false;
     buffer.stamp = fresh.stamp;
     buffer.mark_saved();
     return true;
@@ -867,7 +887,7 @@ void Editor::drop_old_copies(const path& file, bool changed) {
     for (const path& name : old) {
         std::error_code error;
         if (!std::filesystem::remove(name, error) && error) {
-            ui_.message(say("Error"), paths::to_text(name) + U"\n" + unicode::from_utf8(error.message()),
+            ui_.message(say("Error"), paths::to_text(name) + U"\n" + unicode::from_utf8(error_text(error)),
                         true);
         }
     }
@@ -1045,7 +1065,8 @@ void Editor::cmd_insert_file() {
             return;
         }
     } catch (const std::system_error& error) {
-        ui_.message(say("Error"), paths::to_text(*name) + U"\n" + error_text(error), true);
+        ui_.message(say("Error"), paths::to_text(*name) + U"\n" + unicode::from_utf8(error_text(error)),
+                    true);
         return;
     }
     doc().insert_text(buffer.text());
@@ -1084,7 +1105,8 @@ void Editor::cmd_write_block() {
                     true);
         return;
     } catch (const std::system_error& error) {
-        ui_.message(say("Error"), paths::to_text(*name) + U"\n" + error_text(error), true);
+        ui_.message(say("Error"), paths::to_text(*name) + U"\n" + unicode::from_utf8(error_text(error)),
+                    true);
         return;
     }
     if (written) {

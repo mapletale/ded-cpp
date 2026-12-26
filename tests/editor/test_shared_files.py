@@ -2,18 +2,13 @@
 
 import json
 import os
-import sys
 import time
 
 import pytest
 
-if sys.platform == "win32":
-    pytest.skip("no pty on Windows", allow_module_level=True)
-
-from ded import crypt  # noqa: E402
-from test_same import ORIGINAL, ctrl  # noqa: E402
-from test_same import Session as Base  # noqa: E402
-from test_tui import DOWN, ENTER, F2, F10  # noqa: E402
+from ded import crypt
+from test_same import ORIGINAL, Session, ctrl
+from test_tui import DOWN, ENTER, F2
 
 COMMANDS = {"mine": [os.environ["DED"]], "original": ORIGINAL}
 BOTH = pytest.mark.parametrize("first,second", [("mine", "original"), ("original", "mine"), ("mine", "mine")])
@@ -25,7 +20,7 @@ def start(tmp_path):
     made = []
 
     def run(which, *args, **cfg):
-        t = Base(tmp_path, COMMANDS[which], args, cfg={"spell_check": False, "autocorrect": False, **cfg})
+        t = Session(tmp_path, COMMANDS[which], args, cfg={"spell_check": False, "autocorrect": False, **cfg})
         made.append(t)
         return t
     yield run
@@ -133,7 +128,7 @@ def test_places_and_bookmarks_and_session(start, tmp_path, first, second):
     t.wait_for("Ln 3/4")
     t.quit()
     state = json.loads((tmp_path / "cfg" / "ded" / "state.json").read_text(encoding="utf-8"))
-    assert str(a) in json.dumps(state, ensure_ascii=False)
+    assert str(a) in state["positions"]
     t = start(second, restore_session=True)
     t.wait_for("2:b.txt")
     t.wait_for("Ln 3/4")

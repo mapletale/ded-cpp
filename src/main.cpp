@@ -9,6 +9,7 @@
 #include "console.h"
 #include "editor.h"
 #include "encodings.h"
+#include "errors.h"
 #include "i18n.h"
 #include "unicode.h"
 
@@ -105,7 +106,7 @@ int run_safely(const std::vector<std::filesystem::path>& arguments) {
     try {
         return run(arguments);
     } catch (const std::exception& error) {
-        ded::console::print_error(std::string("ded: ") + error.what());
+        ded::console::print_error("ded: " + ded::error_text(error));
         return 1;
     }
 }

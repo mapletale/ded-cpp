@@ -10,6 +10,8 @@
 #include <unistd.h>
 #endif
 
+#include "errors.h"
+
 namespace ded {
 namespace {
 
@@ -400,6 +402,7 @@ void Buffer::load(const std::filesystem::path& from, const LoadOptions& options)
     lock = disk_lock = std::move(found);
     path = from;
     readonly = !is_writable(from);
+    even_protected = false;
     stamp = content.stamp;
 }
 
@@ -418,10 +421,14 @@ void Buffer::save(const std::filesystem::path& to, const SaveOptions& options) {
         try {
             files::make_backup(to);
         } catch (const std::system_error& error) {
-            backup_error = error.code().message();
+            backup_error = error_text(error);
         }
     }
     const bool is_known = to == path && stamp && files::stamp(to) == stamp;
+    std::optional<files::Unprotected> open;
+    if (even_protected && to == path) {
+        open.emplace(to);
+    }
     try {
         files::store(to, data, options.before_overwrite);
     } catch (...) {

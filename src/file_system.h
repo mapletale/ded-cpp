@@ -55,6 +55,8 @@ path create_temporary_folder(const path& folder);  // also only for the owner
 void set_mode(const path& name, unsigned mode);          // ignores disks without permissions
 void copy_attributes(const path& from, const path& to);  // owner, access lists and so on; best effort
 unsigned mode_of_new_files();
+// The mark of a file on Windows. Returns whether it has changed; never elsewhere.
+bool set_read_only(const path& name, bool wanted) noexcept;
 void rename(const path& from, const path& to);
 void remove(const path& name) noexcept;
 void sync_folder(const path& folder) noexcept;

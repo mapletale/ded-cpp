@@ -221,6 +221,10 @@ void set_mode(const path& name, unsigned mode) {
     }
 }
 
+bool set_read_only(const path& /*name*/, bool /*wanted*/) noexcept {
+    return false;
+}
+
 void copy_attributes(const path& from, const path& to) {
     struct stat old{};
     struct stat now{};
